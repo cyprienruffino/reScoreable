@@ -53,6 +53,7 @@ int main(int argc, char **argv)
     std::string svg;
     timed("render page 1 to SVG", [&] { svg = toolkit.RenderToSVG(1); });
     std::printf("%-36s %8zu bytes\n", "page 1 SVG", svg.size());
+    std::ofstream("page-1.svg") << svg;
     timed("render last page to SVG", [&] { svg = toolkit.RenderToSVG(toolkit.GetPageCount()); });
     timed("full relayout", [&] { toolkit.RedoLayout(); });
     timed("pitch-only relayout", [&] { toolkit.RedoPagePitchPosLayout(); });

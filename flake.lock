@@ -1,0 +1,45 @@
+{
+  "nodes": {
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1782847189,
+        "narHash": "sha256-twXPFqFsrrY5r28Zh7Homgcp2gUMBgQ6WDS98Q/3xFI=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "b6018f87da91d19d0ab4cf979885689b469cdd41",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-25.11",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "remarkable-sdk": {
+      "inputs": {
+        "nixpkgs": "nixpkgs"
+      },
+      "locked": {
+        "lastModified": 1796075259,
+        "narHash": "sha256-L7HSzoeCzcc7gitezR+wmCyAOtmqfZxafRw9Wqw4skU=",
+        "ref": "refs/heads/main",
+        "rev": "c6368479d266b86301fdf69bb225b2a597b31081",
+        "revCount": 23,
+        "type": "git",
+        "url": "https://github.com/cyprienruffino/cyps-remarkable-tools"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://github.com/cyprienruffino/cyps-remarkable-tools"
+      }
+    },
+    "root": {
+      "inputs": {
+        "remarkable-sdk": "remarkable-sdk"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

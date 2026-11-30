@@ -1,0 +1,73 @@
+cmake_minimum_required(VERSION 3.16)
+project(score LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
+# On the tablet, the backend uses the tablet's own Qt: compiled against the Qt
+# headers of the dev shell (same 6.10 series), linked against the libraries
+# copied by scripts/fetch-sysroot.sh. libstdc++ is linked dynamically like
+# Qt's; the tablet's (GCC 15) is newer than the cross compiler's.
+option(RM_TABLET "Build for the tablet, against its Qt" OFF)
+if(RM_TABLET)
+    set(SYSROOT ${CMAKE_BINARY_DIR}/../sysroot)
+    if(NOT EXISTS ${SYSROOT}/libQt6Gui.so.6)
+        message(FATAL_ERROR "No tablet Qt libraries in ${SYSROOT}: run scripts/fetch-sysroot.sh")
+    endif()
+    string(REPLACE "-static-libstdc++" "" CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS}")
+    add_link_options(-Wl,--allow-shlib-undefined)
+    foreach(module Core Gui Svg)
+        add_library(Qt6::${module} SHARED IMPORTED)
+        set_target_properties(Qt6::${module} PROPERTIES IMPORTED_LOCATION ${SYSROOT}/libQt6${module}.so.6)
+    endforeach()
+    set_target_properties(Qt6::Core PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "$ENV{QT_HEADERS};$ENV{QT_HEADERS}/QtCore")
+    set_target_properties(Qt6::Gui PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "$ENV{QT_HEADERS}/QtGui" INTERFACE_LINK_LIBRARIES Qt6::Core)
+    set_target_properties(Qt6::Svg PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "$ENV{QT_SVG_HEADERS};$ENV{QT_SVG_HEADERS}/QtSvg" INTERFACE_LINK_LIBRARIES Qt6::Gui)
+else()
+    find_package(Qt6 REQUIRED COMPONENTS Core Gui Svg)
+endif()
+
+# Verovio, as a static library
+set(VEROVIO ${CMAKE_SOURCE_DIR}/third_party/verovio)
+file(GLOB VEROVIO_SOURCES
+    ${VEROVIO}/src/*.cpp ${VEROVIO}/libmei/dist/*.cpp ${VEROVIO}/libmei/addons/*.cpp
+    ${VEROVIO}/src/midi/*.cpp ${VEROVIO}/src/crc/*.cpp ${VEROVIO}/src/pugi/*.cpp
+    ${VEROVIO}/src/json/jsonxx.cc)
+add_library(verovio STATIC ${VEROVIO_SOURCES})
+target_include_directories(verovio PUBLIC
+    ${VEROVIO}/include ${VEROVIO}/include/vrv ${VEROVIO}/include/crc ${VEROVIO}/include/midi
+    ${VEROVIO}/include/json ${VEROVIO}/include/pugi ${VEROVIO}/include/tuning-library
+    ${VEROVIO}/include/zip ${VEROVIO}/libmei/dist ${VEROVIO}/libmei/addons)
+target_compile_definitions(verovio PUBLIC
+    NO_HUMDRUM_SUPPORT NO_DARMS_SUPPORT NO_PAE_SUPPORT NO_GABC_SUPPORT NO_RUNTIME
+    RESOURCE_DIR="verovio")
+target_compile_options(verovio PRIVATE -w)
+
+# The backend, started by AppLoad as backend/entry
+add_executable(entry backend/main.cpp backend/engraver.cpp)
+target_include_directories(entry PRIVATE backend)
+target_link_libraries(entry PRIVATE verovio Qt6::Gui Qt6::Svg)
+
+# The frontend, packed into resources.rcc
+if(NOT RCC_EXECUTABLE AND DEFINED ENV{RCC_EXECUTABLE})
+    set(RCC_EXECUTABLE $ENV{RCC_EXECUTABLE})
+endif()
+find_program(RCC_EXECUTABLE NAMES rcc REQUIRED)
+file(GLOB_RECURSE QML_FILES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/ui/*)
+add_custom_command(
+    OUTPUT ${CMAKE_BINARY_DIR}/resources.rcc
+    COMMAND ${RCC_EXECUTABLE} --binary -o ${CMAKE_BINARY_DIR}/resources.rcc ${CMAKE_SOURCE_DIR}/application.qrc
+    DEPENDS ${CMAKE_SOURCE_DIR}/application.qrc ${QML_FILES}
+)
+add_custom_target(resources ALL DEPENDS ${CMAKE_BINARY_DIR}/resources.rcc)
+
+# The AppLoad application directory: cmake --install <build> --prefix dist/score.
+# Verovio's fonts and glyphs go in backend/verovio, next to the backend.
+install(TARGETS entry DESTINATION backend)
+install(FILES manifest.json icon.png ${CMAKE_BINARY_DIR}/resources.rcc DESTINATION .)
+install(DIRECTORY ${VEROVIO}/data/ DESTINATION backend/verovio)
+install(DIRECTORY samples DESTINATION backend)

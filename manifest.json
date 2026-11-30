@@ -1,0 +1,8 @@
+{
+    "id": "score",
+    "name": "Score",
+    "entry": "/ui/main.qml",
+    "loadsBackend": true,
+    "canHaveMultipleFrontends": false,
+    "supportsScaling": true
+}
