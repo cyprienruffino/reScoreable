@@ -94,6 +94,38 @@ int main()
     check(count(score.mei(), R"(right="end")") == 1, "the final barline moves to the new last measure", score.mei());
     check(engraves(score.mei()), "the final score engraves");
 
+    // Markings
+    {
+        Score marks;
+        marks.create({});
+        const std::string a = marks.setNote(marks.firstEvent(), 4, 4, 0);
+        const std::string b = marks.setNote(marks.nextEvent(a, 1), 3, 4, 0);
+        marks.toggleArticulation(a, "stacc");
+        marks.toggleArticulation(a, "acc");
+        check(count(marks.mei(), R"(artic="stacc acc")") == 1, "two articulations", marks.mei());
+        marks.toggleArticulation(a, "stacc");
+        check(count(marks.mei(), R"(artic="acc")") == 1, "an articulation toggles off", marks.mei());
+        marks.setDynamic(a, "mf");
+        check(count(marks.mei(), R"(<dynam [^>]*>mf</dynam>)") == 1, "a dynamic", marks.mei());
+        marks.setDynamic(a, "f");
+        check(count(marks.mei(), "<dynam") == 1 && count(marks.mei(), ">f</dynam>") == 1, "a dynamic replaces another", marks.mei());
+        check(!marks.toggleSlur(a).empty() && count(marks.mei(), "<slur") == 1, "a slur to the next note", marks.mei());
+        check(!marks.toggleFermata(b).empty() && count(marks.mei(), R"(fermata="above")") == 1, "a fermata", marks.mei());
+        // Making the slur's end a rest keeps the slur pointing at something
+        const std::string rest = marks.makeRest(b);
+        check(count(marks.mei(), "endid=\"#" + rest + "\"") == 1, "the slur follows the replacement", marks.mei());
+        marks.setKey(a, -3);
+        check(count(marks.mei(), R"(keysig="3f")") == 1, "the key changes", marks.mei());
+        marks.setClef(a, "bass");
+        check(count(marks.mei(), R"(clef.shape="F")") == 1, "the clef changes", marks.mei());
+        const std::string inserted = marks.insertMeasureBefore(a);
+        check(!inserted.empty() && count(marks.mei(), "<measure ") == 9, "a measure is inserted", marks.mei());
+        marks.deleteMeasure(a);
+        check(count(marks.mei(), "<measure ") == 8 && count(marks.mei(), "<dynam") == 0 && count(marks.mei(), "<slur") == 0,
+            "deleting a measure removes its notes' markings", marks.mei());
+        check(engraves(marks.mei()), "the marked score engraves");
+    }
+
     // Rests follow the beats: a 16th on beat 1 leaves a 16th rest, an eighth
     // rest, then a half and a quarter... in 4/4: 16th, 8th, quarter, half
     {

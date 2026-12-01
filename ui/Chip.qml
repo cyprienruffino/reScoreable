@@ -21,5 +21,7 @@ Rectangle {
         font.pixelSize: 30
         color: (tap.pressed || chip.checked) ? "white" : "black"
     }
-    TapHandler { id: tap; onTapped: chip.clicked() }
+    // A MouseArea rather than a TapHandler: it takes the tap, which then
+    // doesn't reach what's underneath, like the page
+    MouseArea { id: tap; anchors.fill: parent; enabled: chip.enabled; onClicked: chip.clicked() }
 }

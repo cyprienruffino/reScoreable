@@ -87,7 +87,7 @@ print(f'''<?xml version="1.0" encoding="UTF-8"?>
     <fileDesc>
       <titleStmt>
         <title>Ode to Joy</title>
-        <respStmt><persName role="composer">Ludwig van Beethoven</persName></respStmt>
+        <composer>Ludwig van Beethoven</composer>
       </titleStmt>
       <pubStmt/>
     </fileDesc>

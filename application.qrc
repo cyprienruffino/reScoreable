@@ -4,6 +4,8 @@
         <file>ui/Editor.qml</file>
         <file>ui/Scores.qml</file>
         <file>ui/Chip.qml</file>
+        <file>ui/InfoPanel.qml</file>
+        <file>ui/MorePanel.qml</file>
         <file>ui/PaletteButton.qml</file>
         <file>ui/Library.qml</file>
         <file>ui/icons/whole.png</file>

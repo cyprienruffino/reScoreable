@@ -63,7 +63,7 @@ Rectangle {
                         font.pixelSize: 24
                         color: tap.pressed ? "white" : "#555555"
                     }
-                    TapHandler { id: tap; onTapped: scores.open(modelData.path) }
+                    MouseArea { id: tap; anchors.fill: parent; onClicked: scores.open(modelData.path) }
                 }
             }
             Text {

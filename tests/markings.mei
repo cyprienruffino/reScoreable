@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.1">
+  <meiHead><fileDesc><titleStmt><title>Markings</title><composer>Test</composer></titleStmt><pubStmt/></fileDesc></meiHead>
+  <music><body><mdiv><score>
+    <scoreDef keysig="1f" meter.count="3" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5" clef.shape="F" clef.line="4"/></staffGrp>
+    </scoreDef>
+    <section>
+      <measure xml:id="m1" n="1">
+        <staff n="1"><layer n="1">
+          <note xml:id="a" dur="4" pname="f" oct="3" artic="stacc"/>
+          <note xml:id="b" dur="4" pname="a" oct="3" artic="acc ten"/>
+          <note xml:id="c" dur="4" pname="c" oct="4" fermata="above" tie="i"/>
+        </layer></staff>
+        <slur xml:id="s1" staff="1" startid="#a" endid="#b"/>
+        <dynam xml:id="d1" staff="1" startid="#a">mf</dynam>
+      </measure>
+      <measure xml:id="m2" n="2" right="end">
+        <staff n="1"><layer n="1">
+          <note xml:id="d" dur="2" dots="1" pname="c" oct="4" tie="t" artic="marc"/>
+        </layer></staff>
+        <dynam xml:id="d2" staff="1" startid="#d">pp</dynam>
+      </measure>
+    </section>
+  </score></mdiv></body></music>
+</mei>

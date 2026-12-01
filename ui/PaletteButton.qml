@@ -41,5 +41,7 @@ Rectangle {
         font.pixelSize: 34
         color: (tap.pressed || button.checked) ? "white" : "black"
     }
-    TapHandler { id: tap; onTapped: button.clicked() }
+    // A MouseArea rather than a TapHandler: it takes the tap, which then
+    // doesn't reach what's underneath, like the page
+    MouseArea { id: tap; anchors.fill: parent; enabled: button.enabled; onClicked: button.clicked() }
 }

@@ -1,0 +1,86 @@
+// Markings, measures, clef and key, for the selected note or rest. Stays open
+// for several changes.
+import QtQuick
+
+Rectangle {
+    id: panel
+    color: "white"
+    border.width: 3
+    visible: false
+
+    property var selection: ({})
+    property int fifths: 0
+    signal command(string action, var args)
+
+    readonly property bool hasEvent: ["note", "chord", "rest", "mRest"].indexOf(selection.kind) >= 0
+    readonly property bool hasNote: selection.kind === "note" || selection.kind === "chord"
+
+    // Keeps taps from reaching the page behind
+    MouseArea { anchors.fill: parent }
+
+    Column {
+        anchors { fill: parent; margins: 24 }
+        spacing: 14
+
+        Row {
+            width: parent.width
+            Text { text: "Markings"; font.pixelSize: 26; width: parent.width - closeButton.width }
+            Chip { id: closeButton; text: "Close"; onClicked: panel.visible = false }
+        }
+        Flow {
+            width: parent.width
+            spacing: 10
+            Chip { text: "· staccato"; enabled: panel.hasNote; onClicked: panel.command("artic", { artic: "stacc" }) }
+            Chip { text: "> accent"; enabled: panel.hasNote; onClicked: panel.command("artic", { artic: "acc" }) }
+            Chip { text: "– tenuto"; enabled: panel.hasNote; onClicked: panel.command("artic", { artic: "ten" }) }
+            Chip { text: "^ marcato"; enabled: panel.hasNote; onClicked: panel.command("artic", { artic: "marc" }) }
+            Chip { text: "fermata"; enabled: panel.hasEvent; onClicked: panel.command("fermata", {}) }
+            Chip { text: "slur ⌒"; enabled: panel.hasNote; onClicked: panel.command("slur", {}) }
+        }
+        Flow {
+            width: parent.width
+            spacing: 10
+            Repeater {
+                model: ["pp", "p", "mp", "mf", "f", "ff", "sfz"]
+                delegate: Chip {
+                    width: 96
+                    text: modelData
+                    enabled: panel.hasEvent
+                    onClicked: panel.command("dynamic", { dynamic: modelData })
+                }
+            }
+        }
+
+        Text { text: "Measures"; font.pixelSize: 26 }
+        Flow {
+            width: parent.width
+            spacing: 10
+            Chip { text: "Insert before"; enabled: panel.hasEvent; onClicked: panel.command("insertMeasure", {}) }
+            Chip { text: "Add at the end"; onClicked: panel.command("addMeasure", {}) }
+            Chip { text: "Delete"; enabled: panel.hasEvent; onClicked: panel.command("deleteMeasure", {}) }
+        }
+
+        Text { text: "Clef of this staff"; font.pixelSize: 26 }
+        Flow {
+            width: parent.width
+            spacing: 10
+            Repeater {
+                model: [["treble", "Treble"], ["bass", "Bass"], ["treble8vb", "Treble 8vb"], ["alto", "Alto"], ["tenor", "Tenor"]]
+                delegate: Chip {
+                    text: modelData[1]
+                    enabled: panel.hasEvent
+                    checked: panel.selection.clef === modelData[0]
+                    onClicked: panel.command("clef", { clef: modelData[0] })
+                }
+            }
+        }
+
+        Text { text: "Key: " + (panel.fifths === 0 ? "no sharps or flats" : Math.abs(panel.fifths) + (panel.fifths > 0 ? " ♯" : " ♭")); font.pixelSize: 26 }
+        Row {
+            spacing: 10
+            Chip { text: "♭"; width: 96; onClicked: panel.command("key", { fifths: Math.max(-7, panel.fifths - 1) }) }
+            Chip { text: "None"; onClicked: panel.command("key", { fifths: 0 }) }
+            Chip { text: "♯"; width: 96; onClicked: panel.command("key", { fifths: Math.min(7, panel.fifths + 1) }) }
+        }
+    }
+}

@@ -166,14 +166,39 @@ public:
             selected = m_score.toggleTie(id);
         } else if (action == "addMeasure") {
             selected = m_score.appendMeasure();
+        } else if (action == "insertMeasure") {
+            selected = m_score.insertMeasureBefore(id);
         } else if (action == "deleteMeasure") {
-            selected = m_score.deleteMeasure(command.value("measure").toString().toStdString());
+            selected = m_score.deleteMeasure(id);
+        } else if (action == "clef") {
+            selected = m_score.setClef(id, command.value("clef").toString().toStdString());
+        } else if (action == "key") {
+            selected = m_score.setKey(id, command.value("fifths").toInt());
+        } else if (action == "artic") {
+            selected = m_score.toggleArticulation(id, command.value("artic").toString().toStdString());
+        } else if (action == "fermata") {
+            selected = m_score.toggleFermata(id);
+        } else if (action == "dynamic") {
+            selected = m_score.setDynamic(id, command.value("dynamic").toString().toStdString());
+        } else if (action == "slur") {
+            selected = m_score.toggleSlur(id);
         } else if (action == "undo" || action == "redo") {
             if (action == "undo" ? m_score.undo() : m_score.redo()) {
                 selected = m_selected; // kept if it still exists
             } else {
                 edited = false;
             }
+        } else if (action == "metadata") {
+            m_score.setMetadata(command.value("title").toString().trimmed().toStdString(),
+                command.value("composer").toString().trimmed().toStdString());
+            // The file is named after the title
+            if (m_path.startsWith(scoresDir())) {
+                const QString renamed = newScorePath(QString::fromStdString(m_score.title()));
+                if (QFileInfo(m_path).completeBaseName() != QString::fromStdString(m_score.title()) && QFile::rename(m_path, renamed)) {
+                    m_path = renamed;
+                }
+            }
+            selected = m_selected.empty() ? m_score.firstEvent() : m_selected;
         } else if (action == "exportPdf") {
             exportPdf(command.value("path").toString());
             return;
@@ -260,6 +285,8 @@ private:
 
         const QJsonObject selection = QJsonDocument::fromJson(QByteArray::fromStdString(m_score.describe(m_selected))).object();
         m_appload.send(MSG_STATE, json({ { "title", QString::fromStdString(m_score.title()) },
+            { "composer", QString::fromStdString(m_score.composer()) },
+            { "fifths", m_score.keyFifths() },
             { "path", m_path }, { "page", m_page }, { "pages", pages },
             { "image", imagePath }, { "layout", layoutPath },
             { "selected", QString::fromStdString(m_selected) }, { "selection", selection },

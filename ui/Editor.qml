@@ -193,6 +193,8 @@ Rectangle {
             elide: Text.ElideRight
             font.pixelSize: 30
             font.bold: true
+            font.underline: true
+            TapHandler { onTapped: info.open(editor.state.title || "", editor.state.composer || "") }
         }
         Row {
             id: pageControls
@@ -206,8 +208,8 @@ Rectangle {
                 font.pixelSize: 28
             }
             PaletteButton { width: 64; height: 76; text: "›"; enabled: (editor.state.page || 1) < (editor.state.pages || 1); onClicked: editor.command("page", { page: editor.state.page + 1 }) }
-            PaletteButton { width: 76; height: 76; text: "↶"; enabled: !!editor.state.canUndo; onClicked: editor.command("undo") }
-            PaletteButton { width: 76; height: 76; text: "↷"; enabled: !!editor.state.canRedo; onClicked: editor.command("redo") }
+            PaletteButton { width: 76; height: 76; text: "↶"; enabled: !!editor.state.canUndo; onClicked: editor.command("undo", {}) }
+            PaletteButton { width: 76; height: 76; text: "↷"; enabled: !!editor.state.canRedo; onClicked: editor.command("redo", {}) }
             Chip { width: 100; text: "PDF"; onClicked: editor.exportPdf() }
         }
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 3; color: "black" }
@@ -264,6 +266,22 @@ Rectangle {
         }
     }
 
+    MorePanel {
+        id: more
+        anchors { left: parent.left; right: parent.right; bottom: statusBar.top }
+        height: 860
+        selection: editor.selection
+        fifths: editor.state.fifths || 0
+        onCommand: (action, args) => editor.command(action, Object.assign({ id: editor.state.selected }, args || {}))
+    }
+
+    InfoPanel {
+        id: info
+        anchors { left: parent.left; right: parent.right; top: topBar.bottom }
+        height: 480
+        onDone: (title, composer) => editor.command("metadata", { title: title, composer: composer })
+    }
+
     // The palette
     Column {
         id: palette
@@ -281,7 +299,7 @@ Rectangle {
             PaletteButton { icon: "thirtysecond"; checked: editor.duration === 32; onClicked: editor.chooseDuration(32) }
             PaletteButton { icon: "dot"; checked: editor.dots > 0; onClicked: editor.toggleDot() }
             PaletteButton { icon: "rest"; enabled: editor.hasEvent; onClicked: editor.command("rest", { id: editor.state.selected }) }
-            PaletteButton { text: "+bar"; onClicked: editor.command("addMeasure") }
+            PaletteButton { text: "⋯"; checked: more.visible; onClicked: more.visible = !more.visible }
         }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter

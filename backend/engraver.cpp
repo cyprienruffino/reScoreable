@@ -92,6 +92,11 @@ std::string flattenSvg(const std::string &svg)
         set("x", x);
         set("y", y);
         set("text-anchor", anchor);
+        // Verovio sizes and spaces text for Times; the fonts Qt falls back to
+        // are larger at the same size
+        if (!size.empty()) {
+            size = std::to_string(int(std::atof(size.c_str()) * 0.85)) + "px";
+        }
         set("font-size", size);
         set("font-style", style);
         set("font-weight", weight);

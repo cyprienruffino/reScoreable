@@ -114,6 +114,21 @@ bool Score::load(const std::string &mei, std::string *error)
         }
         node.remove_attribute("key.sig");
     }
+    // Composers as persName role="composer" become <composer>, which Verovio
+    // prints in the page header
+    if (const pugi::xpath_node person = m_document.select_node("//*[local-name()='titleStmt']//*[local-name()='persName'][@role='composer']")) {
+        const std::string name = person.node().text().get();
+        if (!m_document.select_node("//*[local-name()='titleStmt']/*[local-name()='composer']")) {
+            pugi::xml_node titleStmt = m_document.select_node("//*[local-name()='titleStmt']").node();
+            pugi::xml_node title = titleStmt.child("title");
+            (title ? titleStmt.insert_child_after("composer", title) : titleStmt.append_child("composer")).text().set(name.c_str());
+        }
+        pugi::xml_node parent = person.node().parent();
+        parent.remove_child(person.node());
+        if (std::strcmp(parent.name(), "respStmt") == 0 && !parent.first_child()) {
+            parent.parent().remove_child(parent);
+        }
+    }
     beamAll();
     return true;
 }
@@ -145,7 +160,7 @@ void Score::create(const NewScoreOptions &options)
         << R"(<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.1"><meiHead><fileDesc><titleStmt>)"
         << "<title>" << escape(options.title) << "</title>";
     if (!options.composer.empty()) {
-        mei << R"(<respStmt><persName role="composer">)" << escape(options.composer) << "</persName></respStmt>";
+        mei << "<composer>" << escape(options.composer) << "</composer>";
     }
     mei << "</titleStmt><pubStmt/></fileDesc></meiHead><music><body><mdiv><score>"
         << R"(<scoreDef keysig=")" << keysig(options.fifths) << R"(" meter.count=")" << options.beats
@@ -184,6 +199,46 @@ std::string Score::title() const
     const pugi::xpath_node title = m_document.select_node("//*[local-name()='titleStmt']/*[local-name()='title']");
     const std::string text = title ? title.node().text().get() : "";
     return text.empty() ? "Untitled" : text;
+}
+
+// The composer is a <composer> in the title statement, which Verovio prints in
+// the page header; older files may have a persName with role="composer"
+std::string Score::composer() const
+{
+    const pugi::xpath_node composer = m_document.select_node(
+        "//*[local-name()='titleStmt']//*[local-name()='composer' or @role='composer']");
+    return composer ? composer.node().text().get() : "";
+}
+
+void Score::setMetadata(const std::string &title, const std::string &composer)
+{
+    pugi::xml_node titleStmt = m_document.select_node("//*[local-name()='titleStmt']").node();
+    if (!titleStmt) {
+        return;
+    }
+    snapshot();
+    pugi::xml_node titleNode = titleStmt.child("title");
+    if (!titleNode) {
+        titleNode = titleStmt.prepend_child("title");
+    }
+    titleNode.text().set(title.empty() ? "Untitled" : title.c_str());
+    // Replace any composer
+    for (;;) {
+        pugi::xml_node old = titleStmt.find_node([](pugi::xml_node node) {
+            return std::strcmp(node.name(), "composer") == 0 || std::string_view(node.attribute("role").value()) == "composer";
+        });
+        if (!old) {
+            break;
+        }
+        pugi::xml_node parent = old.parent();
+        parent.remove_child(old);
+        if (std::strcmp(parent.name(), "respStmt") == 0 && !parent.first_child()) {
+            parent.parent().remove_child(parent);
+        }
+    }
+    if (!composer.empty()) {
+        titleStmt.insert_child_after("composer", titleNode).text().set(composer.c_str());
+    }
 }
 
 // Undo
@@ -408,6 +463,16 @@ pugi::xml_node Score::replaceEvent(pugi::xml_node event, const char *name, int d
         node.append_attribute("dots") = dots;
     }
     const int oldLength = it->length;
+    // Slurs and dynamics attached to the event now attach to its replacement
+    const std::string oldRef = std::string("#") + event.attribute("xml:id").value();
+    const std::string newRef = std::string("#") + node.attribute("xml:id").value();
+    for (const pugi::xpath_node &found : m_document.select_nodes("//*[@startid or @endid]")) {
+        for (const char *name : { "startid", "endid" }) {
+            if (pugi::xml_attribute attribute = found.node().attribute(name); oldRef == attribute.value()) {
+                attribute.set_value(newRef.c_str());
+            }
+        }
+    }
     event.parent().remove_child(event);
 
     if (length <= oldLength) {
@@ -488,6 +553,20 @@ void Score::beamAll()
 {
     for (const pugi::xpath_node &found : m_document.select_nodes("//*[local-name()='layer']")) {
         beam(found.node());
+    }
+    // Slurs and dynamics whose notes are gone go too
+    std::vector<pugi::xml_node> orphans;
+    for (const pugi::xpath_node &found : m_document.select_nodes("//*[local-name()='slur' or local-name()='dynam' or local-name()='tie' or local-name()='hairpin']")) {
+        for (const char *name : { "startid", "endid" }) {
+            const std::string ref = found.node().attribute(name).value();
+            if (!ref.empty() && !byId(ref.substr(1))) {
+                orphans.push_back(found.node());
+                break;
+            }
+        }
+    }
+    for (pugi::xml_node orphan : orphans) {
+        orphan.parent().remove_child(orphan);
     }
 }
 
@@ -776,6 +855,40 @@ std::string Score::toggleTie(const std::string &noteId)
     return noteId;
 }
 
+pugi::xml_node Score::eventOf(pugi::xml_node node) const
+{
+    return std::strcmp(node.parent().name(), "chord") == 0 ? node.parent() : node;
+}
+
+// A measure of rests with the staves of another, placed before a measure (or
+// at the end of the section if there's none)
+pugi::xml_node Score::newMeasure(pugi::xml_node like, pugi::xml_node before, std::string *first)
+{
+    pugi::xml_node section = like.parent();
+    pugi::xml_node measure = before ? section.insert_child_before("measure", before) : section.insert_child_after("measure", like);
+    measure.append_attribute("xml:id") = newId().c_str();
+    for (pugi::xml_node staff : like.children("staff")) {
+        pugi::xml_node newStaff = measure.append_child("staff");
+        newStaff.append_attribute("xml:id") = newId().c_str();
+        newStaff.append_attribute("n") = staff.attribute("n").value();
+        pugi::xml_node layer = newStaff.append_child("layer");
+        layer.append_attribute("xml:id") = newId().c_str();
+        layer.append_attribute("n") = 1;
+        pugi::xml_node rest = layer.append_child("mRest");
+        rest.append_attribute("xml:id") = newId().c_str();
+        if (first && first->empty()) {
+            *first = rest.attribute("xml:id").value();
+        }
+    }
+    // Renumber
+    int n = 1;
+    for (pugi::xml_node m : section.children("measure")) {
+        m.remove_attribute("n");
+        m.append_attribute("n") = n++;
+    }
+    return measure;
+}
+
 std::string Score::appendMeasure()
 {
     pugi::xml_node section = m_document.select_node("//*[local-name()='section']").node();
@@ -787,35 +900,32 @@ std::string Score::appendMeasure()
         return "";
     }
     snapshot();
-    pugi::xml_node measure = section.insert_child_after("measure", last);
-    measure.append_attribute("xml:id") = newId().c_str();
-    measure.append_attribute("n") = last.attribute("n").as_int() + 1;
+    std::string first;
+    pugi::xml_node measure = newMeasure(last, {}, &first);
     const std::string right = last.attribute("right").value();
     if (!right.empty()) {
         measure.append_attribute("right") = right.c_str();
         last.remove_attribute("right");
     }
-    std::string first;
-    for (pugi::xml_node staff : last.children("staff")) {
-        pugi::xml_node newStaff = measure.append_child("staff");
-        newStaff.append_attribute("xml:id") = newId().c_str();
-        newStaff.append_attribute("n") = staff.attribute("n").value();
-        pugi::xml_node layer = newStaff.append_child("layer");
-        layer.append_attribute("xml:id") = newId().c_str();
-        layer.append_attribute("n") = 1;
-        pugi::xml_node rest = layer.append_child("mRest");
-        rest.append_attribute("xml:id") = newId().c_str();
-        if (first.empty()) {
-            first = rest.attribute("xml:id").value();
-        }
+    return first;
+}
+
+std::string Score::insertMeasureBefore(const std::string &measureId)
+{
+    pugi::xml_node measure = ancestor(byId(measureId), "measure");
+    if (!measure) {
+        return "";
     }
+    snapshot();
+    std::string first;
+    newMeasure(measure, measure, &first);
     return first;
 }
 
 std::string Score::deleteMeasure(const std::string &measureId)
 {
-    pugi::xml_node measure = byId(measureId);
-    if (std::strcmp(measure.name(), "measure") != 0) {
+    pugi::xml_node measure = ancestor(byId(measureId), "measure");
+    if (!measure) {
         return "";
     }
     pugi::xml_node section = measure.parent();
@@ -836,9 +946,167 @@ std::string Score::deleteMeasure(const std::string &measureId)
         m.remove_attribute("n");
         m.append_attribute("n") = n++;
     }
+    beamAll();
     pugi::xml_node layer = neighbour.child("staff").child("layer");
     const std::vector<Event> list = events(layer);
     return list.empty() ? "" : list.front().node.attribute("xml:id").value();
+}
+
+// Staff and key
+
+std::string Score::setClef(const std::string &eventId, const std::string &clef)
+{
+    pugi::xml_node staff = ancestor(byId(eventId), "staff");
+    pugi::xml_node score = ancestor(staff, "score");
+    if (!staff || !score) {
+        return "";
+    }
+    const std::string n = staff.attribute("n").value();
+    pugi::xml_node staffDef = score.find_node([&](pugi::xml_node node) {
+        return std::strcmp(node.name(), "staffDef") == 0 && n == node.attribute("n").value();
+    });
+    if (!staffDef) {
+        return "";
+    }
+    snapshot();
+    const ClefSpec &spec = clefSpec(clef);
+    staffDef.remove_child("clef");
+    for (const char *name : { "clef.shape", "clef.line", "clef.dis", "clef.dis.place" }) {
+        staffDef.remove_attribute(name);
+    }
+    staffDef.append_attribute("clef.shape") = spec.shape;
+    staffDef.append_attribute("clef.line") = spec.line;
+    if (spec.displacement) {
+        staffDef.append_attribute("clef.dis") = 8;
+        staffDef.append_attribute("clef.dis.place") = "below";
+    }
+    return eventId;
+}
+
+std::string Score::setKey(const std::string &eventId, int fifths)
+{
+    pugi::xml_node scoreDef = m_document.select_node("//*[local-name()='scoreDef']").node();
+    if (!scoreDef) {
+        return "";
+    }
+    snapshot();
+    scoreDef.remove_attribute("keysig");
+    scoreDef.remove_child("keySig");
+    scoreDef.append_attribute("keysig") = keysig(std::clamp(fifths, -7, 7)).c_str();
+    for (const pugi::xpath_node &found : m_document.select_nodes("//*[local-name()='note']")) {
+        applyKey(found.node());
+    }
+    return eventId.empty() ? firstEvent() : eventId;
+}
+
+// Markings
+
+std::string Score::toggleArticulation(const std::string &eventId, const std::string &artic)
+{
+    pugi::xml_node event = eventOf(byId(eventId));
+    const std::string name = event.name();
+    if (name != "note" && name != "chord") {
+        return "";
+    }
+    snapshot();
+    // @artic holds a space-separated list
+    std::istringstream in(event.attribute("artic").value());
+    std::vector<std::string> list;
+    bool had = false;
+    for (std::string item; in >> item;) {
+        if (item == artic) {
+            had = true;
+        } else {
+            list.push_back(item);
+        }
+    }
+    if (!had) {
+        list.push_back(artic);
+    }
+    event.remove_attribute("artic");
+    if (!list.empty()) {
+        std::string value;
+        for (const std::string &item : list) {
+            value += (value.empty() ? "" : " ") + item;
+        }
+        event.append_attribute("artic") = value.c_str();
+    }
+    return eventId;
+}
+
+std::string Score::toggleFermata(const std::string &eventId)
+{
+    pugi::xml_node event = eventOf(byId(eventId));
+    if (!isEvent(event.name())) {
+        return "";
+    }
+    snapshot();
+    if (event.attribute("fermata")) {
+        event.remove_attribute("fermata");
+    } else {
+        event.append_attribute("fermata") = "above";
+    }
+    return eventId;
+}
+
+std::string Score::setDynamic(const std::string &eventId, const std::string &dynamic)
+{
+    pugi::xml_node event = eventOf(byId(eventId));
+    pugi::xml_node measure = ancestor(event, "measure");
+    pugi::xml_node staff = ancestor(event, "staff");
+    if (!measure || !staff || !isEvent(event.name())) {
+        return "";
+    }
+    snapshot();
+    const std::string start = std::string("#") + event.attribute("xml:id").value();
+    std::string existing;
+    for (pugi::xml_node dynam = measure.child("dynam"); dynam;) {
+        pugi::xml_node next = dynam.next_sibling("dynam");
+        if (start == dynam.attribute("startid").value()) {
+            existing = dynam.text().get();
+            measure.remove_child(dynam);
+        }
+        dynam = next;
+    }
+    if (!dynamic.empty() && dynamic != existing) {
+        pugi::xml_node dynam = measure.append_child("dynam");
+        dynam.append_attribute("xml:id") = newId().c_str();
+        dynam.append_attribute("staff") = staff.attribute("n").value();
+        dynam.append_attribute("startid") = start.c_str();
+        dynam.text().set(dynamic.c_str());
+    }
+    return eventId;
+}
+
+std::string Score::toggleSlur(const std::string &eventId)
+{
+    pugi::xml_node event = eventOf(byId(eventId));
+    pugi::xml_node measure = ancestor(event, "measure");
+    pugi::xml_node staff = ancestor(event, "staff");
+    const std::string name = event.name();
+    if (!measure || !staff || (name != "note" && name != "chord")) {
+        return "";
+    }
+    const std::string start = std::string("#") + event.attribute("xml:id").value();
+    // Slurs are control events of the measure they start in
+    for (pugi::xml_node slur : measure.children("slur")) {
+        if (start == slur.attribute("startid").value()) {
+            snapshot();
+            measure.remove_child(slur);
+            return eventId;
+        }
+    }
+    pugi::xml_node next = eventOf(byId(nextEvent(event.attribute("xml:id").value(), 1)));
+    if (std::strcmp(next.name(), "note") != 0 && std::strcmp(next.name(), "chord") != 0) {
+        return "";
+    }
+    snapshot();
+    pugi::xml_node slur = measure.append_child("slur");
+    slur.append_attribute("xml:id") = newId().c_str();
+    slur.append_attribute("staff") = staff.attribute("n").value();
+    slur.append_attribute("startid") = start.c_str();
+    slur.append_attribute("endid") = (std::string("#") + next.attribute("xml:id").value()).c_str();
+    return eventId;
 }
 
 // Navigation

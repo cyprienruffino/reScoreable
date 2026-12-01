@@ -31,6 +31,9 @@ public:
     void create(const NewScoreOptions &options);
     std::string mei() const;
     std::string title() const;
+    std::string composer() const;
+    int keyFifths() const;
+    void setMetadata(const std::string &title, const std::string &composer);
 
     // Editing. Each returns the id to select afterwards, or "" when nothing
     // changed. Durations are MEI's: 1 whole, 2 half, 4 quarter, 8 eighth…
@@ -45,7 +48,23 @@ public:
     std::string transpose(const std::string &noteId, int steps);
     std::string toggleTie(const std::string &noteId);
     std::string appendMeasure();
+    std::string insertMeasureBefore(const std::string &measureId);
     std::string deleteMeasure(const std::string &measureId);
+
+    // Staff and key: a staff's clef ("treble", "bass"…), the key signature
+    // (in fifths); existing notes keep their letters and take the new key's
+    // accidentals
+    std::string setClef(const std::string &eventId, const std::string &clef);
+    std::string setKey(const std::string &eventId, int fifths);
+
+    // Markings on the note, chord or rest holding eventId; each toggles.
+    // Articulations: "stacc", "acc", "ten", "marc"; dynamics: "pp"… "ff",
+    // "sfz", or "" to remove
+    std::string toggleArticulation(const std::string &eventId, const std::string &artic);
+    std::string toggleFermata(const std::string &eventId);
+    std::string setDynamic(const std::string &eventId, const std::string &dynamic);
+    // A slur from the event to the next one, or removes the slur starting there
+    std::string toggleSlur(const std::string &eventId);
 
     // The next or previous note, chord or rest in the same staff, across
     // measures
@@ -68,6 +87,8 @@ private:
     };
 
     void snapshot();
+    pugi::xml_node eventOf(pugi::xml_node node) const; // a chord's note -> its chord
+    pugi::xml_node newMeasure(pugi::xml_node like, pugi::xml_node before, std::string *first);
     std::string newId();
     pugi::xml_node byId(const std::string &id) const;
     pugi::xml_node ancestor(pugi::xml_node node, const char *name) const;
@@ -89,7 +110,6 @@ private:
     std::string clefOf(pugi::xml_node staff) const;
     int topLineStep(pugi::xml_node staff) const; // diatonic step of the top line: octave * 7 + letter
     void setPitch(pugi::xml_node note, int step);
-    int keyFifths() const;
     std::string keyAccidental(char pname) const;
     void applyKey(pugi::xml_node note);
     int noteStep(pugi::xml_node note) const;
