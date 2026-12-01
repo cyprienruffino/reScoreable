@@ -6,6 +6,7 @@
         <file>ui/Chip.qml</file>
         <file>ui/InfoPanel.qml</file>
         <file>ui/MorePanel.qml</file>
+        <file>ui/ChordPanel.qml</file>
         <file>ui/PaletteButton.qml</file>
         <file>ui/Library.qml</file>
         <file>ui/icons/whole.png</file>

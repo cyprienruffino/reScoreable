@@ -392,13 +392,13 @@ int Score::eventLength(pugi::xml_node node) const
 }
 
 // The events of a layer in order, looking inside beams
-std::vector<Score::Event> Score::events(pugi::xml_node layer) const
+std::vector<Score::Event> Score::events(pugi::xml_node layer, bool intoTuplets) const
 {
     std::vector<Event> list;
     int position = 0;
     auto add = [&](auto &self, pugi::xml_node parent) -> void {
         for (pugi::xml_node child : parent.children()) {
-            if (std::strcmp(child.name(), "beam") == 0) {
+            if (std::strcmp(child.name(), "beam") == 0 || (intoTuplets && std::strcmp(child.name(), "tuplet") == 0)) {
                 self(self, child);
             } else if (isEvent(child.name())) {
                 const int length = eventLength(child);
@@ -440,8 +440,28 @@ pugi::xml_node Score::replaceEvent(pugi::xml_node event, const char *name, int d
 {
     pugi::xml_node layer = ancestor(event, "layer");
     pugi::xml_node measure = ancestor(event, "measure");
-    if (!layer || !measure || std::strcmp(event.parent().name(), "tuplet") == 0) {
+    if (!layer || !measure) {
         return {};
+    }
+    // Inside a tuplet, events keep their length: only what they are changes
+    if (ancestor(event.parent(), "tuplet")) {
+        pugi::xml_node node = event.parent().insert_child_before(name, event);
+        node.append_attribute("xml:id") = newId().c_str();
+        node.append_attribute("dur") = event.attribute("dur").as_int(4);
+        if (event.attribute("dots").as_int() > 0) {
+            node.append_attribute("dots") = event.attribute("dots").as_int();
+        }
+        const std::string oldRef = std::string("#") + event.attribute("xml:id").value();
+        const std::string newRef = std::string("#") + node.attribute("xml:id").value();
+        for (const pugi::xpath_node &found : m_document.select_nodes("//*[@startid or @endid]")) {
+            for (const char *attributeName : { "startid", "endid" }) {
+                if (pugi::xml_attribute attribute = found.node().attribute(attributeName); oldRef == attribute.value()) {
+                    attribute.set_value(newRef.c_str());
+                }
+            }
+        }
+        event.parent().remove_child(event);
+        return node;
     }
     const std::vector<Event> list = events(layer);
     const auto it = std::find_if(list.begin(), list.end(), [&](const Event &e) { return e.node == event; });
@@ -509,6 +529,22 @@ void Score::unwrapBeams(pugi::xml_node layer)
 void Score::beam(pugi::xml_node layer)
 {
     unwrapBeams(layer);
+    // Triplets of eighths or shorter are beamed together
+    for (pugi::xml_node tuplet : layer.children("tuplet")) {
+        unwrapBeams(tuplet);
+        bool beamable = std::distance(tuplet.children().begin(), tuplet.children().end()) >= 2;
+        for (pugi::xml_node child : tuplet.children()) {
+            const std::string_view name = child.name();
+            beamable = beamable && (name == "note" || name == "chord") && child.attribute("dur").as_int(4) >= 8;
+        }
+        if (beamable) {
+            pugi::xml_node beamNode = tuplet.prepend_child("beam");
+            beamNode.append_attribute("xml:id") = newId().c_str();
+            while (beamNode.next_sibling()) {
+                beamNode.append_move(beamNode.next_sibling());
+            }
+        }
+    }
     pugi::xml_node measure = ancestor(layer, "measure");
     int count = 4, unit = 4;
     if (pugi::xml_node score = ancestor(measure, "score")) {
@@ -556,7 +592,7 @@ void Score::beamAll()
     }
     // Slurs and dynamics whose notes are gone go too
     std::vector<pugi::xml_node> orphans;
-    for (const pugi::xpath_node &found : m_document.select_nodes("//*[local-name()='slur' or local-name()='dynam' or local-name()='tie' or local-name()='hairpin']")) {
+    for (const pugi::xpath_node &found : m_document.select_nodes("//*[local-name()='slur' or local-name()='dynam' or local-name()='tie' or local-name()='hairpin' or local-name()='harm']")) {
         for (const char *name : { "startid", "endid" }) {
             const std::string ref = found.node().attribute(name).value();
             if (!ref.empty() && !byId(ref.substr(1))) {
@@ -1109,6 +1145,76 @@ std::string Score::toggleSlur(const std::string &eventId)
     return eventId;
 }
 
+std::string Score::toggleTriplet(const std::string &eventId)
+{
+    pugi::xml_node event = eventOf(byId(eventId));
+    if (pugi::xml_node tuplet = ancestor(event.parent(), "tuplet")) {
+        // Back to a rest as long as the triplet
+        const int length = eventLength(tuplet);
+        snapshot();
+        pugi::xml_node rest = tuplet.parent().insert_child_before("rest", tuplet);
+        rest.append_attribute("xml:id") = newId().c_str();
+        int duration = 1;
+        while (duration < 64 && durationTicks(duration, 0) > length) {
+            duration *= 2;
+        }
+        rest.append_attribute("dur") = duration;
+        tuplet.parent().remove_child(tuplet);
+        beamAll();
+        return rest.attribute("xml:id").value();
+    }
+    const std::string name = event.name();
+    const int duration = event.attribute("dur").as_int(0);
+    if ((name != "note" && name != "chord" && name != "rest") || duration <= 0 || duration >= 64
+        || event.attribute("dots").as_int() > 0) {
+        return "";
+    }
+    snapshot();
+    pugi::xml_node tuplet = event.parent().insert_child_before("tuplet", event);
+    tuplet.append_attribute("xml:id") = newId().c_str();
+    tuplet.append_attribute("num") = 3;
+    tuplet.append_attribute("numbase") = 2;
+    std::string first;
+    for (int i = 0; i < 3; i++) {
+        pugi::xml_node rest = tuplet.append_child("rest");
+        rest.append_attribute("xml:id") = newId().c_str();
+        rest.append_attribute("dur") = duration * 2;
+        if (first.empty()) {
+            first = rest.attribute("xml:id").value();
+        }
+    }
+    event.parent().remove_child(event);
+    beamAll();
+    return first;
+}
+
+std::string Score::setChordSymbol(const std::string &eventId, const std::string &symbol)
+{
+    pugi::xml_node event = eventOf(byId(eventId));
+    pugi::xml_node measure = ancestor(event, "measure");
+    pugi::xml_node staff = ancestor(event, "staff");
+    if (!measure || !staff || !isEvent(event.name())) {
+        return "";
+    }
+    snapshot();
+    const std::string start = std::string("#") + event.attribute("xml:id").value();
+    for (pugi::xml_node harm = measure.child("harm"); harm;) {
+        pugi::xml_node next = harm.next_sibling("harm");
+        if (start == harm.attribute("startid").value()) {
+            measure.remove_child(harm);
+        }
+        harm = next;
+    }
+    if (!symbol.empty()) {
+        pugi::xml_node harm = measure.append_child("harm");
+        harm.append_attribute("xml:id") = newId().c_str();
+        harm.append_attribute("staff") = staff.attribute("n").value();
+        harm.append_attribute("startid") = start.c_str();
+        harm.text().set(symbol.c_str());
+    }
+    return eventId;
+}
+
 // Navigation
 
 std::string Score::nextEvent(const std::string &eventId, int direction) const
@@ -1132,7 +1238,7 @@ std::string Score::nextEvent(const std::string &eventId, int direction) const
             }
             for (pugi::xml_node l : s.children("layer")) {
                 if (layerN == l.attribute("n").value()) {
-                    for (const Event &e : events(l)) {
+                    for (const Event &e : events(l, true)) {
                         all.push_back(e.node);
                     }
                 }
@@ -1160,7 +1266,7 @@ std::string Score::firstEvent() const
     if (!layer) {
         return "";
     }
-    const std::vector<Event> list = events(layer.node());
+    const std::vector<Event> list = events(layer.node(), true);
     return list.empty() ? "" : list.front().node.attribute("xml:id").value();
 }
 

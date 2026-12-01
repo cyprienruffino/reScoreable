@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.1">
+  <meiHead><fileDesc><titleStmt><title>Triplets</title></titleStmt><pubStmt/></fileDesc></meiHead>
+  <music><body><mdiv><score>
+    <scoreDef keysig="0" meter.count="4" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5" clef.shape="G" clef.line="2"/></staffGrp>
+    </scoreDef>
+    <section>
+      <measure xml:id="m1" n="1" right="end">
+        <staff n="1"><layer n="1">
+          <tuplet xml:id="t1" num="3" numbase="2"><beam xml:id="b1">
+            <note xml:id="a" dur="8" pname="c" oct="5"/><note xml:id="b" dur="8" pname="d" oct="5"/><note xml:id="c" dur="8" pname="e" oct="5"/>
+          </beam></tuplet>
+          <tuplet xml:id="t2" num="3" numbase="2">
+            <note xml:id="d" dur="8" pname="f" oct="5"/><rest xml:id="e" dur="8"/><note xml:id="f" dur="8" pname="a" oct="5"/>
+          </tuplet>
+          <note xml:id="g" dur="2" pname="g" oct="4"/>
+        </layer></staff>
+        <harm xml:id="h1" staff="1" startid="#a">Cmaj7</harm>
+        <harm xml:id="h2" staff="1" startid="#g">G7/B</harm>
+      </measure>
+    </section>
+  </score></mdiv></body></music>
+</mei>

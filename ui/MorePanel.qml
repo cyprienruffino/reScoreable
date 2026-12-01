@@ -11,6 +11,7 @@ Rectangle {
     property var selection: ({})
     property int fifths: 0
     signal command(string action, var args)
+    signal chordSymbol()
 
     readonly property bool hasEvent: ["note", "chord", "rest", "mRest"].indexOf(selection.kind) >= 0
     readonly property bool hasNote: selection.kind === "note" || selection.kind === "chord"
@@ -36,6 +37,8 @@ Rectangle {
             Chip { text: "^ marcato"; enabled: panel.hasNote; onClicked: panel.command("artic", { artic: "marc" }) }
             Chip { text: "fermata"; enabled: panel.hasEvent; onClicked: panel.command("fermata", {}) }
             Chip { text: "slur ⌒"; enabled: panel.hasNote; onClicked: panel.command("slur", {}) }
+            Chip { text: "triplet 3"; enabled: panel.hasEvent; onClicked: panel.command("triplet", {}) }
+            Chip { text: "chord symbol"; enabled: panel.hasEvent; onClicked: panel.chordSymbol() }
         }
         Flow {
             width: parent.width

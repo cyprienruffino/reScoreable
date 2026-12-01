@@ -126,6 +126,25 @@ int main()
         check(engraves(marks.mei()), "the marked score engraves");
     }
 
+    // Triplets
+    {
+        Score t;
+        t.create({});
+        const std::string q = t.setNote(t.firstEvent(), 4, 4, 0);
+        std::string r = t.toggleTriplet(q);
+        check(count(t.mei(), "<tuplet") == 1 && count(t.mei(), R"(<rest [^>]*dur="8")") == 3, "a quarter becomes a triplet of eighth rests", t.mei());
+        std::string n1 = t.setNote(r, 4, 8, 0);
+        std::string n2 = t.setNote(t.nextEvent(n1, 1), 3, 8, 0);
+        std::string n3 = t.setNote(t.nextEvent(n2, 1), 2, 8, 0);
+        check(!n3.empty() && count(t.mei(), R"(<note [^>]*dur="8")") == 3, "the triplet's rests become notes", t.mei());
+        check(count(t.mei(), "<beam") == 1, "the triplet is beamed", t.mei());
+        check(engraves(t.mei()), "the triplet engraves");
+        t.setChordSymbol(n1, "Cmaj7");
+        check(count(t.mei(), R"(<harm [^>]*>Cmaj7</harm>)") == 1, "a chord symbol", t.mei());
+        t.toggleTriplet(n2);
+        check(count(t.mei(), "<tuplet") == 0 && count(t.mei(), "<harm") == 0, "the triplet goes back to a rest, with its chord symbol", t.mei());
+    }
+
     // Rests follow the beats: a 16th on beat 1 leaves a 16th rest, an eighth
     // rest, then a half and a quarter... in 4/4: 16th, 8th, quarter, half
     {

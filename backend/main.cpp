@@ -182,6 +182,10 @@ public:
             selected = m_score.setDynamic(id, command.value("dynamic").toString().toStdString());
         } else if (action == "slur") {
             selected = m_score.toggleSlur(id);
+        } else if (action == "triplet") {
+            selected = m_score.toggleTriplet(id);
+        } else if (action == "chordSymbol") {
+            selected = m_score.setChordSymbol(id, command.value("symbol").toString().trimmed().toStdString());
         } else if (action == "undo" || action == "redo") {
             if (action == "undo" ? m_score.undo() : m_score.redo()) {
                 selected = m_selected; // kept if it still exists

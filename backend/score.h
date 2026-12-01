@@ -65,6 +65,11 @@ public:
     std::string setDynamic(const std::string &eventId, const std::string &dynamic);
     // A slur from the event to the next one, or removes the slur starting there
     std::string toggleSlur(const std::string &eventId);
+    // Turns an event into a triplet of rests, each half its length, or a
+    // triplet holding the event back into a rest of its length
+    std::string toggleTriplet(const std::string &eventId);
+    // A chord symbol ("Cmaj7", "F#m7b5/E") on the event, or "" to remove it
+    std::string setChordSymbol(const std::string &eventId, const std::string &symbol);
 
     // The next or previous note, chord or rest in the same staff, across
     // measures
@@ -95,7 +100,8 @@ private:
 
     // Time in ticks: 1920 per whole note
     int measureLength(pugi::xml_node measure) const;
-    std::vector<Event> events(pugi::xml_node layer) const;
+    // With intoTuplets, a tuplet's events are listed instead of the tuplet
+    std::vector<Event> events(pugi::xml_node layer, bool intoTuplets = false) const;
     int eventLength(pugi::xml_node node) const;
 
     // Replaces an event by another of a new length, adjusting what follows in
