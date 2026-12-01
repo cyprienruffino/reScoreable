@@ -1,6 +1,9 @@
 // The score as a chord grid: four measures a row, with the chord symbols
-// placed by beat (two split the box), repeats and rehearsal marks. Tapping a
-// box edits its chords, in the score itself.
+// placed by beat (two split the box), repeats and rehearsal marks. Chords are
+// written in the boxes with the pen, read when the pen stops ("C|G" for two,
+// "C/G" or C over G for a bass, a diagonal across for one in each half), and
+// the eraser empties a box; tapping a box edits its chords in the chord
+// panel. They're the score's own.
 import QtQuick
 
 Rectangle {
@@ -25,6 +28,90 @@ Rectangle {
     readonly property int pages: Math.max(1, Math.ceil(measures.length / (columns * rowsPerPage)))
     property int page: 1
     onPagesChanged: page = Math.min(page, pages)
+    onPageChanged: flush()
+    // The ink of a box being read stays until the box shows what was read
+    onMeasuresChanged: if (!pending.id) writing.strokes = []
+
+    // The box being written in: its measure, place, and strokes in it
+    property var pending: ({ id: "", strokes: [] })
+
+    // The measure and place of the box under a point of the body, or null
+    function boxAt(x, y) {
+        const column = Math.floor((x - 24) / boxWidth)
+        const row = Math.floor((y - 16) / rowHeight)
+        if (column < 0 || column >= columns || row < 0 || row >= rowsPerPage) {
+            return null
+        }
+        const index = (page - 1) * columns * rowsPerPage + row * columns + column
+        if (index >= measures.length) {
+            return null
+        }
+        return { measure: measures[index], x: 24 + column * boxWidth, y: 16 + 40 + row * rowHeight }
+    }
+
+    // A pen stroke in the body's coordinates: a tap opens the box's chords,
+    // writing goes to its box, the eraser empties a box
+    function stroke(points, eraser) {
+        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+        for (let i = 0; i + 1 < points.length; i += 2) {
+            left = Math.min(left, points[i]); right = Math.max(right, points[i])
+            top = Math.min(top, points[i + 1]); bottom = Math.max(bottom, points[i + 1])
+        }
+        const box = boxAt((left + right) / 2, (top + bottom) / 2)
+        if (!box) {
+            return false
+        }
+        if (eraser) {
+            if (pending.id === box.measure.id) {
+                pending = { id: "", strokes: [] }
+                readTimer.stop()
+            }
+            grid.command("gridClear", { measure: box.measure.id })
+            return false
+        }
+        if (right - left < 8 && bottom - top < 8) {
+            flush()
+            grid.edit(box.measure)
+            return false
+        }
+        if (pending.id && pending.id !== box.measure.id) {
+            flush()
+        }
+        const local = []
+        for (let i = 0; i + 1 < points.length; i += 2) {
+            local.push(points[i] - box.x, points[i + 1] - box.y)
+        }
+        pending = { id: box.measure.id, strokes: pending.strokes.concat([local]) }
+        readTimer.restart()
+        return true
+    }
+
+    // Reads the box written in
+    function flush() {
+        readTimer.stop()
+        if (pending.id) {
+            grid.command("gridWrite", { measure: pending.id, width: boxWidth, height: boxHeight, strokes: pending.strokes })
+            pending = { id: "", strokes: [] }
+        }
+    }
+
+    // From the backend, in screen pixels, with native ink
+    function penStroke(message) {
+        const points = []
+        for (let i = 0; i + 1 < message.points.length; i += 2) {
+            const point = writing.mapFromGlobal(message.points[i], message.points[i + 1])
+            points.push(point.x, point.y)
+        }
+        if (stroke(points, message.eraser)) {
+            writing.strokes = writing.strokes.concat([points])
+        }
+    }
+
+    Timer {
+        id: readTimer
+        interval: 1200
+        onTriggered: grid.flush()
+    }
 
     // Keeps taps from reaching the score behind
     MouseArea { anchors.fill: parent }
@@ -153,12 +240,31 @@ Rectangle {
                 MouseArea { anchors.fill: parent; onClicked: grid.edit(cell.modelData) }
             }
         }
+
+        // The pen writes here, with xochitl's ink; strokes come from the
+        // backend (or, on a PC, from the mouse)
+        NativeInk {
+            id: writing
+            anchors.fill: parent
+            visible: grid.visible
+            lineWidth: 2.5
+            nativeLineThickness: 1.5
+            onStrokesEdited: {
+                if (isNative || strokes.length === 0) {
+                    return
+                }
+                const last = strokes[strokes.length - 1]
+                if (!grid.stroke(last, false)) {
+                    strokes = strokes.slice(0, -1)
+                }
+            }
+        }
     }
 
     Text {
         id: hint
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 24 }
-        text: "Tap a measure to set its chords. The chords are the score's: the pages show them too."
+        text: "Write chords in the boxes: C|G for two, C/G for a bass, or a diagonal across with one in each half. The eraser empties a box; a tap opens it. They're the score's chords."
         wrapMode: Text.Wrap
         font.pixelSize: 22
         color: "#555"

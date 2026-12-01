@@ -133,6 +133,9 @@ public:
     // Sets the chord symbol on a beat of a measure (from 1), or removes it
     // with ""; the one shown there is replaced. Returns an id to select.
     std::string setChordAt(const std::string &measureId, double beat, const std::string &symbol);
+    // Replaces the chords shown in a measure, spread over its beats (two in
+    // 4/4 on beats 1 and 3), or removes them with none
+    std::string setChordsIn(const std::string &measureId, const std::vector<std::string> &chords);
 
     bool undo();
     bool redo();
@@ -162,6 +165,8 @@ private:
     // The chord symbols shown in a measure, by beat: from the staves shown
     // first, top down, then from the top hidden staff that has some
     std::vector<std::pair<double, pugi::xml_node>> chordsShown(pugi::xml_node measure) const;
+    // Puts a chord symbol on a beat, without an undo step; the id to select
+    std::string placeChord(pugi::xml_node measure, double beat, const std::string &symbol);
     // With intoTuplets, a tuplet's events are listed instead of the tuplet
     std::vector<Event> events(pugi::xml_node layer, bool intoTuplets = false) const;
     int eventLength(pugi::xml_node node) const;

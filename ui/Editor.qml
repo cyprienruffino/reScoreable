@@ -37,7 +37,7 @@ Rectangle {
         if (inking) {
             selecting = false
         }
-        command("inking", { on: inking })
+        command("inking", { on: inking || gridShown })
     }
     // The page's ink: {strokes: [[x, y, …]], width}, in page pixels
     property var ink: ({ strokes: [], width: 1.5 })
@@ -47,7 +47,16 @@ Rectangle {
     property bool gridShown: false
     property var grid: []
     signal exportGrid()
-    onGridShownChanged: if (gridShown) command("grid", {})
+    onGridShownChanged: {
+        if (gridShown) {
+            command("grid", {})
+        }
+        // The grid reads the pen's strokes too
+        command("inking", { on: inking || gridShown })
+    }
+    function gridStroke(message) {
+        gridView.penStroke(message)
+    }
 
     // A chord from the chord panel: on the selection, or on a beat of the
     // grid's measure
@@ -340,7 +349,7 @@ Rectangle {
         NativeInk {
             id: inkInput
             anchors.fill: parent
-            visible: editor.inking && !editor.reading
+            visible: editor.inking && !editor.reading && !editor.gridShown
             lineWidth: editor.ink.width || 1.5
             nativeLineThickness: 1
             onStrokesEdited: {

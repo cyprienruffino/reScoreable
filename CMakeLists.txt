@@ -67,7 +67,8 @@ endif()
 add_subdirectory(backend/mscz) # MuseScore import/export, the `mscz` library
 
 # The backend, started by AppLoad as backend/entry
-add_executable(entry backend/main.cpp backend/engraver.cpp backend/ink.cpp backend/score.cpp backend/share.cpp)
+add_executable(entry backend/main.cpp backend/engraver.cpp backend/ink.cpp backend/score.cpp backend/share.cpp
+    backend/handwriting/chordreader.cpp backend/handwriting/glyphnet.cpp)
 target_include_directories(entry PRIVATE backend)
 target_link_libraries(entry PRIVATE verovio mscz Qt6::Gui Qt6::Svg Qt6::Network)
 
@@ -90,6 +91,8 @@ install(TARGETS entry DESTINATION backend)
 install(FILES manifest.json icon.png LICENSE ${CMAKE_BINARY_DIR}/resources.rcc DESTINATION .)
 install(DIRECTORY ${VEROVIO}/data/ DESTINATION backend/verovio)
 install(DIRECTORY samples DESTINATION backend)
+# The handwritten glyphs' network, trained by tools/train_glyphs.py
+install(FILES data/glyphs.dat DESTINATION backend OPTIONAL)
 
 # Tests, on the PC
 if(NOT RM_TABLET)
@@ -107,6 +110,14 @@ if(NOT RM_TABLET)
         string(REPLACE " " "-" name ${name})
         add_test(NAME excerpts-${name} COMMAND excerpt_test ${VEROVIO}/data "${CMAKE_SOURCE_DIR}/${score}")
     endforeach()
+    # Prepares the glyphs tools/train_glyphs.py trains data/glyphs.dat on
+    add_executable(prepare_glyphs tools/prepare_glyphs.cpp backend/handwriting/chordreader.cpp)
+    target_include_directories(prepare_glyphs PRIVATE backend)
+    add_executable(read_chords tools/read_chords.cpp backend/handwriting/chordreader.cpp backend/handwriting/glyphnet.cpp)
+    target_include_directories(read_chords PRIVATE backend)
+    add_executable(chordreader_test tests/chordreader_test.cpp backend/handwriting/chordreader.cpp)
+    target_include_directories(chordreader_test PRIVATE backend)
+    add_test(NAME chordreader COMMAND chordreader_test)
     add_executable(render tools/render.cpp backend/engraver.cpp)
     target_include_directories(render PRIVATE backend)
     target_link_libraries(render PRIVATE verovio Qt6::Gui Qt6::Svg)

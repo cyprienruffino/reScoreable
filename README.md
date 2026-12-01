@@ -23,8 +23,11 @@ pen, read and edit MuseScore files, export PDFs.
 - **Any clef**: treble, bass, piano (grand staff), treble 8vb, bass 8vb,
   alto, tenor.
 - **Chord grid** (Grid, at the top): the score's chord symbols, four measures
-  a row, with repeats and rehearsal marks. Tap a measure to set its chords,
-  beat by beat: they're the score's own. Exports to PDF.
+  a row, with repeats and rehearsal marks. **Write chords in the boxes** with
+  the pen: `C|G` for two in a measure, `C/G` (or C over a line over G) for a
+  bass, or a diagonal across the box with a chord in each half; Δ, ø and °
+  are read too. The eraser empties a box; a tap opens it in the chord panel,
+  beat by beat. They're the score's own chords. Exports to PDF.
 - **Parts**: show only some staves, with or without the chord symbols (in
   ⋯): to read and edit the bass line alone, say, and export it as its own
   PDF. The score keeps everything; it's only hidden.
@@ -131,6 +134,25 @@ and tap **Reload** in AppLoad. Elsewhere:
 
 The tests run on a PC: `cmake -B build-pc -G Ninja && cmake --build build-pc
 && ctest --test-dir build-pc` (needs Qt 6 with Qt SVG for the PC).
+
+## Handwriting
+
+`backend/handwriting/` reads the chords written in the grid: strokes are
+split into glyphs, each glyph is classified by a small network, and the chord
+read is the valid chord spelling that best matches the glyphs, so a misread
+glyph is set right by the spelling. The network, `data/glyphs.dat`, is trained
+on [EMNIST](https://www.nist.gov/itl/products-and-services/emnist-dataset)'s
+handwritten letters and digits, and on generated ♯ + / – Δ ø glyphs. To
+retrain it (PyTorch, a few minutes a pass), gunzip EMNIST's four
+`emnist-byclass` files into a directory, then:
+
+```sh
+build-pc/prepare_glyphs <emnist directory> /tmp/glyphs
+tools/train_glyphs.py /tmp/glyphs data/glyphs.dat
+```
+
+`build-pc/read_chords data/glyphs.dat <width> <height> < strokes` reads
+strokes from a file, a stroke per line (`x,y x,y …`).
 
 ## How it works
 

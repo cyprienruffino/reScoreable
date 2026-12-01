@@ -116,7 +116,11 @@ Rectangle {
                 }
                 break
             case root.msgStroke:
-                editor.inkStroke(message)
+                if (editor.gridShown) {
+                    editor.gridStroke(message)
+                } else {
+                    editor.inkStroke(message)
+                }
                 break
             case root.msgInk:
                 editor.ink = message

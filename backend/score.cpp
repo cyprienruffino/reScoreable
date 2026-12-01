@@ -1023,6 +1023,37 @@ std::string Score::setChordAt(const std::string &measureId, double beat, const s
     if (!measure || std::strcmp(measure.name(), "measure") != 0 || beat < 1) {
         return "";
     }
+    snapshot();
+    return placeChord(measure, beat, symbol);
+}
+
+std::string Score::setChordsIn(const std::string &measureId, const std::vector<std::string> &chords)
+{
+    pugi::xml_node measure = byId(measureId);
+    if (!measure || std::strcmp(measure.name(), "measure") != 0) {
+        return "";
+    }
+    snapshot();
+    std::string selected = measureId;
+    for (const auto &[beat, harm] : chordsShown(measure)) {
+        measure.remove_child(harm);
+    }
+    int count = 4, unit = 4;
+    meterOf(measure, &count, &unit);
+    const int beats = std::max(1, int(std::lround(double(measureLength(measure)) * unit / WHOLE)));
+    for (size_t i = 0; i < chords.size(); i++) {
+        const double beat = 1 + std::floor(double(i) * beats / chords.size());
+        const std::string id = placeChord(measure, beat, chords[i]);
+        if (i == 0) {
+            selected = id;
+        }
+    }
+    return selected;
+}
+
+std::string Score::placeChord(pugi::xml_node measure, double beat, const std::string &symbol)
+{
+    const std::string measureId = measure.attribute("xml:id").value();
     // The chord symbol shown there, and the staff it's on
     pugi::xml_node replaced;
     for (const auto &[at, harm] : chordsShown(measure)) {
@@ -1056,7 +1087,6 @@ std::string Score::setChordAt(const std::string &measureId, double beat, const s
             }
         }
     }
-    snapshot();
     if (replaced) {
         measure.remove_child(replaced);
     }

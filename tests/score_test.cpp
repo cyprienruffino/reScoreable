@@ -377,6 +377,14 @@ int main()
         check(engraves(grid.mei()), "a score edited from its grid engraves");
         grid.undo();
         check(countText(grid.chordGrid(), R"("text":"C")") == 1, "grid edits undo");
+        // A box written at once: its chords spread over the beats, in one step
+        grid.setChordsIn(measures[0], { "Dm7", "G7" });
+        const std::string written = grid.chordGrid();
+        check(countText(written, R"({"beat":1,"text":"Dm7"},{"beat":3,"text":"G7"})") == 1, "two chords written in a box go on beats 1 and 3", written);
+        grid.undo();
+        check(countText(grid.chordGrid(), R"("text":"C")") == 1 && countText(grid.chordGrid(), "Dm7") == 0, "and undo at once");
+        grid.setChordsIn(measures[0], {});
+        check(countText(grid.chordGrid(), R"("chords":[])") == int(after.size()) - 1, "the eraser empties a box");
     }
     std::printf("%s\n", failures ? "FAILED" : "all passed");
     (void)last;

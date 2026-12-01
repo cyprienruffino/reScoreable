@@ -12,6 +12,8 @@
 #include "engraver.h"
 #include "score.h"
 #include "share.h"
+#include "handwriting/chordreader.h"
+#include "handwriting/glyphnet.h"
 #include "ink.h"
 #include "pen_strokes.h"
 #include "pentool.h"
@@ -270,6 +272,44 @@ public:
             // A chord set from the grid, on a beat of a measure
             selected = m_score.setChordAt(command.value("measure").toString().toStdString(), command.value("beat").toDouble(1),
                 command.value("symbol").toString().toStdString());
+            gridEdited = true;
+        } else if (action == "gridWrite") {
+            // Chords written by hand in a box of the grid, in its pixels
+            std::vector<handwriting::Stroke> strokes;
+            for (const QJsonValue &value : command.value("strokes").toArray()) {
+                handwriting::Stroke stroke;
+                const QJsonArray points = value.toArray();
+                for (int i = 0; i + 1 < points.size(); i += 2) {
+                    stroke.push_back({ float(points[i].toDouble()), float(points[i + 1].toDouble()) });
+                }
+                strokes.push_back(stroke);
+            }
+            if (!m_glyphs.loaded() && !m_glyphs.load("backend/glyphs.dat")) {
+                sendError(QStringLiteral("Handwriting recognition is missing (backend/glyphs.dat)"));
+                sendGrid();
+                return;
+            }
+            if (qEnvironmentVariableIsSet("SCORE_DEBUG_HANDWRITING")) {
+                for (const handwriting::Stroke &stroke : strokes) {
+                    std::cerr << "stroke:";
+                    for (const handwriting::Point &p : stroke) {
+                        std::cerr << " " << p.x << "," << p.y;
+                    }
+                    std::cerr << std::endl;
+                }
+            }
+            const handwriting::ChordReader reader([this](const std::vector<handwriting::Stroke> &glyph) { return m_glyphs.classify(glyph); });
+            const std::vector<std::string> chords = reader.read(strokes, float(command.value("width").toDouble(230)),
+                float(command.value("height").toDouble(140)));
+            if (chords.empty()) {
+                sendError(QStringLiteral("Couldn't read a chord there"));
+                sendGrid();
+                return;
+            }
+            selected = m_score.setChordsIn(command.value("measure").toString().toStdString(), chords);
+            gridEdited = true;
+        } else if (action == "gridClear") {
+            selected = m_score.setChordsIn(command.value("measure").toString().toStdString(), {});
             gridEdited = true;
         } else if (action == "exportGrid") {
             exportGrid();
@@ -852,6 +892,7 @@ private:
     ShareServer m_share;
     PenTool m_pen;
     Ink m_ink;
+    GlyphNet m_glyphs; // loaded the first time it reads handwriting
     std::vector<PageStaff> m_pageStaves; // the current page's, to place ink on
     std::vector<PageElement> m_pageElements;
     rmpen::StrokeReader m_strokes;      // the pen's strokes, for ink
