@@ -52,6 +52,7 @@
           <mRest xml:id="r12"/>
         </layer></staff>
         <dir staff="1" tstamp="1">Fine</dir>
+        <harm staff="1" tstamp="4">G7</harm>
       </measure>
     </section>
   </score></mdiv></body></music>

@@ -36,8 +36,8 @@ int durFromType(const std::string &t, bool *ok)
     if (t == "32nd") return 32;
     if (t == "64th") return 64;
     if (t == "128th") return 128;
-    if (t == "256th" || t == "512th" || t == "1024th") return 128;
     *ok = false;
+    if (t == "256th" || t == "512th" || t == "1024th") return 128;
     return 4;
 }
 
@@ -269,6 +269,7 @@ struct Reader {
                 continue;
             }
             if (name != "Measure") continue;
+            if (mn.child("multiMeasureRest")) continue; // MuseScore 3's generated multimeasure rests
             if (mi >= int(score->measures.size())) {
                 Measure m;
                 score->measures.push_back(m);
@@ -386,17 +387,27 @@ struct Reader {
     void readVoice(const pugi::xml_node &vn, int mi, int s, int v, Layer *layer, int *key, const Frac &measureLength)
     {
         Measure &m = score->measures[mi];
-        Frac tick;
+        Frac tick, end; // position, end of the content
         std::vector<int> tuplets;
         char fermata = 0;
         for (pugi::xml_node e : vn.children()) {
             std::string name = e.name();
             if (name == "location") {
+                // Moves the position; forward past the content leaves a gap.
+                // Backward moves place annotations (e.g. chord symbols over a
+                // measure rest)
                 Frac f = parseFrac(e.child("fractions").text().as_string());
-                if (f > Frac(0)) addSpace(layer, f);
-                else if (f < Frac(0)) w->add("backward location in a voice ignored");
-                tick += f;
+                Frac to = tick + f;
+                if (to > end) {
+                    addSpace(layer, to - end);
+                    end = to;
+                }
+                tick = to < Frac(0) ? Frac(0) : to;
             } else if (name == "Chord" || name == "Rest") {
+                if (tick < end) {
+                    w->add("overlapping notes in a voice dropped");
+                    continue;
+                }
                 Event ev;
                 ev.kind = name == "Chord" ? Event::Chord : Event::Rest;
                 ev.id = newId(name == "Chord" ? "c" : "r");
@@ -459,6 +470,20 @@ struct Reader {
                     }
                 }
                 if (ev.kind == Event::Chord && ev.notes.empty()) ev.kind = Event::Rest;
+                // An actual length that differs from the written one (the chords
+                // of a two-chord tremolo last half their written value)
+                if (ev.kind != Event::MRest && e.child("duration") && !ev.grace) {
+                    Frac actual = parseFrac(txt(e, "duration"));
+                    for (int ti : ev.tuplets) actual = actual * Frac(layer->tuplets[ti].num, layer->tuplets[ti].numbase);
+                    bool found = false;
+                    for (int d : {-1, 0, 1, 2, 4, 8, 16, 32, 64, 128})
+                        for (int k = 0; k <= 3 && !found; ++k)
+                            if (durationOf(d, k) == actual) {
+                                ev.dur = d;
+                                ev.dots = k;
+                                found = true;
+                            }
+                }
                 if (ev.kind == Event::Chord && !ev.grace) chordAt[{mi, s, v, tick, 0}] = ev.id;
                 Frac len;
                 if (ev.kind == Event::MRest) {
@@ -490,6 +515,7 @@ struct Reader {
                 }
                 layer->events.push_back(ev);
                 tick += len;
+                end = tick;
             } else if (name == "Clef") {
                 std::string t = txt(e, "concertClefType");
                 if (t.empty()) t = txt(e, "subtype");
@@ -551,7 +577,7 @@ struct Reader {
                 c.kind = Control::Dir;
                 c.text = textOf(e);
                 std::string pl = txt(e, "placement");
-                if (pl == "above") c.place = 'a';
+                c.place = 'a'; // MuseScore puts staff text above by default
                 if (pl == "below") c.place = 'b';
                 addControl(m, c, s, v, tick);
             } else if (name == "Tempo") {

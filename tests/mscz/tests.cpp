@@ -246,9 +246,15 @@ static void museScoreFiles(const std::string &root)
     std::string name = "musescore";
     std::string dir = root + "/tests/mscz/musescore";
     std::ifstream list(dir + "/files.txt");
-    std::string file;
-    while (std::getline(list, file)) {
-        if (file.empty() || file[0] == '#') continue;
+    std::string line;
+    while (std::getline(list, line)) {
+        if (line.empty() || line[0] == '#') continue;
+        std::string file = line, expected;
+        size_t sp = line.find(' ');
+        if (sp != std::string::npos) {
+            file = line.substr(0, sp);
+            expected = line.substr(sp + 1);
+        }
         name = file;
         std::printf("%s\n", file.c_str());
         std::string mscx, err;
@@ -264,6 +270,11 @@ static void museScoreFiles(const std::string &root)
         Warnings w;
         CHECK(readMei(mei, &s, &w, &err), "MEI output doesn't read: " + err);
         CHECK(!s.measures.empty(), "no measures");
+        if (!expected.empty()) {
+            Score e;
+            CHECK(readMei(readFile(root + "/" + expected), &e, &w, &err), "cannot read " + expected);
+            compare(name + " vs " + expected, dump(e), dump(s));
+        }
         // and survives a second trip
         std::string mscx2 = meiToMscx(mei, &warnings);
         checkMeasures(name, mscx2);

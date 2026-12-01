@@ -75,8 +75,9 @@ struct Writer {
         n.append_attribute("n") = sd.n;
         n.append_attribute("lines") = sd.lines;
         clefAttrs(n, clef, "clef.");
-        if (!sd.label.empty()) n.append_attribute("label") = sd.label.c_str();
-        if (!sd.labelAbbr.empty()) n.append_attribute("label.abbr") = sd.labelAbbr.c_str();
+        // MEI 5 labels are elements (Verovio only reads @label in MEI 3 files)
+        if (!sd.label.empty()) n.append_child("label").append_child(pugi::node_pcdata).set_value(sd.label.c_str());
+        if (!sd.labelAbbr.empty()) n.append_child("labelAbbr").append_child(pugi::node_pcdata).set_value(sd.labelAbbr.c_str());
     }
 
     // Staff groups, outermost first
@@ -455,7 +456,7 @@ struct Writer {
             start = e ? e->id : "";
         }
         if (!start.empty()) n.append_attribute("startid") = ("#" + refOf(start)).c_str();
-        n.append_attribute("tstamp") = tstamp(c.pos).c_str();
+        else n.append_attribute("tstamp") = tstamp(c.pos).c_str(); // Verovio warns about both
         if (c.kind == Control::Tempo && c.mm > 0) {
             n.append_attribute("mm") = number(c.mm).c_str();
             n.append_attribute("mm.unit") = c.mmUnit;

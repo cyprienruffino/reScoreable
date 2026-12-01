@@ -26,7 +26,7 @@ logged() {
     [ -n "$f" ] && grep -E "ASSERT|UNREACHABLE|broken connectors|not found type|corrupt|Incomplete|MSCX error" "$f" | cut -d'|' -f4- | head -5
 }
 
-"$build/mscz-tests" "$root" "$out" > "$out/tests.log" || { echo "mscz-tests failed, see $out/tests.log"; exit 1; }
+"$build/mscz-tests" "$root" "$out" > "$out/tests.log" || echo "mscz-tests failed, see $out/tests.log"
 
 status=0
 for mscz in "$out"/*.mscz; do

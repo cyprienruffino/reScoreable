@@ -46,6 +46,7 @@ target_compile_definitions(verovio PUBLIC
     NO_HUMDRUM_SUPPORT NO_DARMS_SUPPORT NO_PAE_SUPPORT NO_GABC_SUPPORT NO_RUNTIME
     RESOURCE_DIR="verovio")
 target_compile_options(verovio PRIVATE -w)
+add_subdirectory(backend/mscz) # MuseScore import/export, the `mscz` library
 
 # The backend, started by AppLoad as backend/entry
 add_executable(entry backend/main.cpp backend/engraver.cpp)

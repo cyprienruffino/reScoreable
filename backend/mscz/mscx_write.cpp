@@ -349,7 +349,6 @@ struct Writer {
         }
         case Control::Dir: {
             pugi::xml_node d = add(voice, "StaffText");
-            if (c.place == 'a') add(d, "placement", "above");
             if (c.place == 'b') add(d, "placement", "below");
             addRichText(d, c.text);
             break;
@@ -614,26 +613,20 @@ struct Writer {
         const Layer *layer = smi >= 0 && li >= 0 ? &m.staves[smi].layers[li] : nullptr;
         size_t nextAnn = 0;
         std::stable_sort(annotations.begin(), annotations.end(), [](const Control *a, const Control *b) { return a->pos < b->pos; });
-        // Snap annotations to the onsets of this voice
+        // Annotations at the onset of a note or rest go before it; the others
+        // (e.g. chord symbols over a measure rest) are placed with
+        // <location> moves at the end of the voice, as MuseScore does
         std::vector<Frac> onsets;
         if (layer)
             for (const Event &ev : layer->events)
                 if (ev.isChordRest() && !ev.grace && !(ev.kind == Event::Space && voiceIdx > 0)) onsets.push_back(ev.onset);
-        auto snap = [&](const Frac &p) {
-            Frac best;
-            bool found = false;
-            for (const Frac &o : onsets)
-                if (o <= p) {
-                    best = o;
-                    found = true;
-                }
-            if (found && best != p) w->add("text between notes moved to the preceding note");
-            return found ? best : Frac(0);
-        };
-        std::vector<Frac> annPos;
-        for (const Control *c : annotations) annPos.push_back(snap(c->pos));
+        if (onsets.empty()) onsets.push_back(Frac(0)); // the measure rest
+        std::vector<const Control *> aligned, floating;
+        for (const Control *c : annotations)
+            (std::find(onsets.begin(), onsets.end(), c->pos) != onsets.end() ? aligned : floating).push_back(c);
+        annotations = aligned;
         auto emitAnnotationsAt = [&](const Frac &onset) {
-            while (nextAnn < annotations.size() && annPos[nextAnn] <= onset) addAnnotation(voice, *annotations[nextAnn++]);
+            while (nextAnn < annotations.size() && annotations[nextAnn]->pos <= onset) addAnnotation(voice, *annotations[nextAnn++]);
         };
 
         Frac t;
@@ -664,22 +657,30 @@ struct Writer {
             }
             closeTo({});
         }
-        if (nextAnn < annotations.size()) {
-            if (!layer || layer->events.empty()) {
-                // voice without events: annotations need a rest to sit on
-            }
-            while (nextAnn < annotations.size()) addAnnotation(voice, *annotations[nextAnn++]);
-        }
         if (voiceIdx == 0) {
             if (t.zero() && (!layer || layer->events.empty() ||
                              std::all_of(layer->events.begin(), layer->events.end(), [](const Event &e) { return e.kind == Event::ClefChange; }))) {
+                emitAnnotationsAt(Frac(0));
                 pugi::xml_node r = add(voice, "Rest");
                 add(r, "durationType", "measure");
                 add(r, "duration", len.str());
                 t = len;
             } else if (t < len) {
                 addRests(voice, t, len - t, true);
+                t = len;
             }
+        }
+        while (nextAnn < annotations.size()) addAnnotation(voice, *annotations[nextAnn++]);
+        if (!floating.empty()) {
+            Frac at = t;
+            for (const Control *c : floating) {
+                if (c->pos != at) add(add(voice, "location"), "fractions", (c->pos - at).str());
+                at = c->pos;
+                addAnnotation(voice, *c);
+            }
+            if (voiceIdx == 0 && at != t) add(add(voice, "location"), "fractions", (t - at).str());
+        }
+        if (voiceIdx == 0) {
             // Clef change at the start of the next measure
             if (mi + 1 < int(score.measures.size())) {
                 auto it = score.measures[mi + 1].clefs.find(sd.n);
