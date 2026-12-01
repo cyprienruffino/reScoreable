@@ -17,8 +17,21 @@ class Toolkit;
 // An element drawn on a page, for finding what the pen touches
 struct PageElement {
     std::string id;
-    std::string kind; // Verovio's class: note, rest, chord, measure, staff…
+    std::string kind; // Verovio's class: note, rest, chord, measure…
+    std::string measure; // the ids of the measure and staff it's in
+    std::string staff;
     QRectF rect;      // in image pixels
+};
+
+// A staff in a measure: where its lines are, to turn the pen's position into
+// a pitch
+struct PageStaff {
+    std::string id;
+    std::string measure;
+    int n = 1;            // the staff's number, from the top
+    double left = 0;      // in image pixels
+    double right = 0;
+    std::vector<double> lines; // the lines' heights, top to bottom
 };
 
 class Engraver {
@@ -34,7 +47,9 @@ public:
     int pageCount() const;
 
     // Draws a page (from 1) at the page size, and lists its elements
-    QImage renderPage(int page, std::vector<PageElement> *elements = nullptr);
+    QImage renderPage(int page, std::vector<PageElement> *elements = nullptr, std::vector<PageStaff> *staves = nullptr);
+    // The page an element is on, or 0
+    int pageOf(const std::string &id);
 
     // Lays the score out on A4 and writes it as a vector PDF; the screen layout
     // is restored afterwards

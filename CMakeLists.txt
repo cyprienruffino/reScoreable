@@ -48,7 +48,7 @@ target_compile_definitions(verovio PUBLIC
 target_compile_options(verovio PRIVATE -w)
 
 # The backend, started by AppLoad as backend/entry
-add_executable(entry backend/main.cpp backend/engraver.cpp)
+add_executable(entry backend/main.cpp backend/engraver.cpp backend/score.cpp)
 target_include_directories(entry PRIVATE backend)
 target_link_libraries(entry PRIVATE verovio Qt6::Gui Qt6::Svg)
 
@@ -71,3 +71,13 @@ install(TARGETS entry DESTINATION backend)
 install(FILES manifest.json icon.png ${CMAKE_BINARY_DIR}/resources.rcc DESTINATION .)
 install(DIRECTORY ${VEROVIO}/data/ DESTINATION backend/verovio)
 install(DIRECTORY samples DESTINATION backend)
+
+# Tests, on the PC
+if(NOT RM_TABLET)
+    enable_testing()
+    add_executable(score_test tests/score_test.cpp backend/score.cpp)
+    target_include_directories(score_test PRIVATE backend)
+    target_link_libraries(score_test PRIVATE verovio)
+    target_compile_definitions(score_test PRIVATE VEROVIO_DATA="${VEROVIO}/data")
+    add_test(NAME score COMMAND score_test)
+endif()

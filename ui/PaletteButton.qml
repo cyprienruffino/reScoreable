@@ -1,0 +1,45 @@
+// A palette button, with an icon (ui/icons) or a text label; inverted when
+// checked.
+import QtQuick
+
+Rectangle {
+    id: button
+    property string text
+    property string icon
+    property bool checked: false
+    signal clicked()
+
+    width: 94
+    height: 94
+    radius: 8
+    border.width: 3
+    opacity: enabled ? 1 : 0.3
+    color: (tap.pressed || checked) ? "black" : "white"
+
+    Rectangle {
+        // The icons are black on transparent: a checked button shows its icon
+        // on a white disc
+        anchors.centerIn: parent
+        visible: button.icon !== "" && (button.checked || tap.pressed)
+        width: 80
+        height: 80
+        radius: 40
+        color: "white"
+    }
+    Image {
+        anchors.centerIn: parent
+        visible: button.icon !== ""
+        source: button.icon ? "icons/" + button.icon + ".png" : ""
+        width: 86
+        height: 86
+        smooth: true
+    }
+    Text {
+        anchors.centerIn: parent
+        visible: button.icon === ""
+        text: button.text
+        font.pixelSize: 34
+        color: (tap.pressed || button.checked) ? "white" : "black"
+    }
+    TapHandler { id: tap; onTapped: button.clicked() }
+}

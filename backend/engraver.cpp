@@ -6,7 +6,8 @@
 #include <QPdfWriter>
 #include <QSvgRenderer>
 
-#include <regex>
+#include <cstdio>
+#include <set>
 #include <sstream>
 
 #include "pugixml.hpp"
@@ -14,7 +15,8 @@
 namespace {
 
 // Element classes reported to the frontend
-const std::regex elementPattern(R"re(<g id="([^"]+)" class="(note|rest|chord|measure|staff|clef|keySig|meterSig|dir|dynam|harm|verse|syl)[ "])re");
+const std::set<std::string> elementKinds = { "note", "rest", "mRest", "chord", "measure", "clef", "keySig",
+    "meterSig", "dir", "dynam", "harm", "verse", "syl", "tie", "slur" };
 
 // The first value of an attribute among a node and its descendants
 std::string findAttribute(pugi::xml_node node, const char *name)
@@ -124,7 +126,8 @@ void Engraver::applyOptions(int width, int height, int scale)
         "font": "Leland",
         "footer": "none",
         "svgViewBox": true,
-        "svgRemoveXlink": true
+        "svgRemoveXlink": true,
+        "svgAdditionalAttribute": ["staff@n"]
     })");
 }
 
@@ -156,7 +159,7 @@ std::string Engraver::pageSvg(int page)
     return flattenSvg(m_toolkit->RenderToSVG(page));
 }
 
-QImage Engraver::renderPage(int page, std::vector<PageElement> *elements)
+QImage Engraver::renderPage(int page, std::vector<PageElement> *elements, std::vector<PageStaff> *staves)
 {
     const std::string svg = pageSvg(page);
     QSvgRenderer renderer(QByteArray::fromStdString(svg));
@@ -167,19 +170,66 @@ QImage Engraver::renderPage(int page, std::vector<PageElement> *elements)
     renderer.render(&painter, QRectF(0, 0, m_width, m_height));
     painter.end();
 
-    if (elements) {
-        elements->clear();
+    if (elements || staves) {
+        if (elements) {
+            elements->clear();
+        }
+        if (staves) {
+            staves->clear();
+        }
         const QRectF box = renderer.viewBoxF();
         const double sx = box.width() > 0 ? m_width / box.width() : 1;
         const double sy = box.height() > 0 ? m_height / box.height() : 1;
-        for (auto it = std::sregex_iterator(svg.begin(), svg.end(), elementPattern); it != std::sregex_iterator(); ++it) {
-            const QString id = QString::fromStdString((*it)[1]);
-            const QRectF bounds = renderer.transformForElement(id).mapRect(renderer.boundsOnElement(id));
-            elements->push_back({ (*it)[1], (*it)[2],
-                QRectF((bounds.x() - box.x()) * sx, (bounds.y() - box.y()) * sy, bounds.width() * sx, bounds.height() * sy) });
-        }
+        auto toImage = [&](const QRectF &r) {
+            return QRectF((r.x() - box.x()) * sx, (r.y() - box.y()) * sy, r.width() * sx, r.height() * sy);
+        };
+        pugi::xml_document document;
+        document.load_buffer(svg.data(), svg.size());
+        // Walks the page's groups, knowing the measure and staff each is in
+        auto walk = [&](auto &self, pugi::xml_node node, std::string measure, std::string staff) -> void {
+            for (pugi::xml_node child : node.children("g")) {
+                const std::string id = child.attribute("id").value();
+                std::string kind = child.attribute("class").value();
+                kind = kind.substr(0, kind.find(' '));
+                const QString qid = QString::fromStdString(id);
+                if (kind == "measure") {
+                    measure = id;
+                } else if (kind == "staff") {
+                    staff = id;
+                    if (staves) {
+                        // Its lines are its first horizontal paths: "M x1 y L x2 y"
+                        PageStaff entry { id, measure, child.attribute("data-n").as_int(1) };
+                        const QTransform transform = renderer.transformForElement(qid);
+                        for (pugi::xml_node path : child.children("path")) {
+                            double x1, y1, x2, y2;
+                            if (std::sscanf(path.attribute("d").value(), "M%lf %lf L%lf %lf", &x1, &y1, &x2, &y2) == 4 && y1 == y2) {
+                                const QPointF a = transform.map(QPointF(x1, y1));
+                                const QPointF b = transform.map(QPointF(x2, y2));
+                                entry.left = (a.x() - box.x()) * sx;
+                                entry.right = (b.x() - box.x()) * sx;
+                                entry.lines.push_back((a.y() - box.y()) * sy);
+                            }
+                        }
+                        if (!entry.lines.empty()) {
+                            staves->push_back(entry);
+                        }
+                    }
+                }
+                if (elements && elementKinds.contains(kind)) {
+                    const QRectF bounds = renderer.transformForElement(qid).mapRect(renderer.boundsOnElement(qid));
+                    elements->push_back({ id, kind, measure, staff, toImage(bounds) });
+                }
+                self(self, child, measure, staff);
+            }
+        };
+        walk(walk, document.child("svg"), "", "");
     }
     return image;
+}
+
+int Engraver::pageOf(const std::string &id)
+{
+    return m_toolkit->GetPageWithElement(id);
 }
 
 bool Engraver::exportPdf(const QString &path)

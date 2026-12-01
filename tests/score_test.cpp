@@ -1,0 +1,127 @@
+// Tests the score model's editing commands, on the PC: each edit's result is
+// checked in the MEI, and the MEI must stay engraveable by Verovio.
+#include "score.h"
+#include "toolkit.h"
+
+#include <cstdio>
+#include <regex>
+#include <string>
+
+static int failures = 0;
+
+static void check(bool condition, const char *what, const std::string &context = "")
+{
+    if (!condition) {
+        std::printf("FAIL: %s\n%s\n", what, context.c_str());
+        failures++;
+    }
+}
+
+static int count(const std::string &text, const std::string &pattern)
+{
+    const std::regex re(pattern);
+    return std::distance(std::sregex_iterator(text.begin(), text.end(), re), std::sregex_iterator());
+}
+
+static bool engraves(const std::string &mei)
+{
+    vrv::Toolkit toolkit(false);
+    toolkit.SetResourcePath(VEROVIO_DATA);
+    return toolkit.LoadData(mei) && toolkit.GetPageCount() > 0;
+}
+
+int main()
+{
+    Score score;
+    NewScoreOptions options;
+    options.title = "Test";
+    options.instrument = "piano";
+    options.fifths = 2;
+    options.measures = 2;
+    score.create(options);
+    check(count(score.mei(), "<mRest") == 4, "a new 2-measure piano score has 4 measure rests", score.mei());
+    check(engraves(score.mei()), "a new score engraves");
+
+    // A quarter on the top line of the treble staff: F5, sharp in D major
+    std::string id = score.firstEvent();
+    id = score.setNote(id, 0, 4, 0);
+    std::string mei = score.mei();
+    check(count(mei, R"(pname="f" oct="5" accid.ges="s")") == 1, "the top line of a treble staff is F5, sharp in D", mei);
+    check(count(mei, R"(<rest [^>]*dur="4")") == 1 && count(mei, R"(<rest [^>]*dur="2")") == 1,
+        "the rest of the measure is a quarter and a half rest", mei);
+
+    // The next event: a quarter rest, made an eighth on the middle line (B4)
+    std::string next = score.nextEvent(id, 1);
+    std::string eighth = score.setNote(next, 4, 8, 0);
+    std::string second = score.setNote(score.nextEvent(eighth, 1), 3, 8, 0);
+    mei = score.mei();
+    check(count(mei, "<beam") == 1, "two eighths in a beat are beamed", mei);
+
+    // A dotted half replacing the first note takes the time of what follows
+    std::string longNote = score.setDuration(id, 2, 1);
+    mei = score.mei();
+    check(count(mei, R"(dur="2" dots="1")") == 1, "the dotted half is there", mei);
+    check(count(mei, "pname=\"b\"") == 0, "the eighths it overlapped are gone", mei);
+    check(engraves(mei), "the edited score engraves");
+
+    // Chords, accidentals, ties
+    std::string added = score.addToChord(longNote, 2);
+    check(count(score.mei(), "<chord") == 1, "a note added to a note makes a chord", score.mei());
+    score.setAccidental(added, "n");
+    check(count(score.mei(), R"(accid="n")") == 1, "the natural is written", score.mei());
+
+    // Undo and redo
+    const std::string before = score.mei();
+    score.makeRest(added);
+    check(score.mei() != before, "removing a chord note changes the score");
+    score.undo();
+    check(score.mei() == before, "undo restores the score", score.mei());
+    score.redo();
+    check(score.mei() != before, "redo applies it again");
+
+    // Ties across the barline: last quarter of measure 1 and first of measure 2
+    std::string last = score.nextEvent(score.nextEvent(longNote, 1), 0);
+    std::string q = score.setNote(score.nextEvent(longNote, 1), 1, 4, 0);
+    std::string firstOfTwo = score.nextEvent(q, 1);
+    std::string q2 = score.setNote(firstOfTwo, 1, 4, 0);
+    check(!score.toggleTie(q).empty(), "a note ties to the same pitch in the next measure");
+    mei = score.mei();
+    check(count(mei, R"(tie="i")") == 1 && count(mei, R"(tie="t")") == 1, "the tie starts and ends", mei);
+
+    // Measures
+    const std::string measureRest = score.appendMeasure();
+    check(!measureRest.empty() && count(score.mei(), "<measure ") == 3, "a measure is appended", score.mei());
+    check(count(score.mei(), R"(right="end")") == 1, "the final barline moves to the new last measure", score.mei());
+    check(engraves(score.mei()), "the final score engraves");
+
+    // Rests follow the beats: a 16th on beat 1 leaves a 16th rest, an eighth
+    // rest, then a half and a quarter... in 4/4: 16th, 8th, quarter, half
+    {
+        Score beats;
+        beats.create({});
+        beats.setNote(beats.firstEvent(), 4, 16, 0);
+        const std::string m = beats.mei();
+        const std::regex order(R"(<note[^>]*dur="16"[^>]*/>\s*<rest[^>]*dur="16"[^>]*/>\s*<rest[^>]*dur="8"[^>]*/>\s*<rest[^>]*dur="4"[^>]*/>\s*<rest[^>]*dur="2")");
+        check(std::regex_search(m, order), "rests after a 16th follow the beats", m);
+    }
+
+    // Other clefs and meters
+    for (const char *clef : { "bass", "treble8vb", "alto", "tenor" }) {
+        Score other;
+        NewScoreOptions o;
+        o.instrument = clef;
+        o.beats = 6;
+        o.beatUnit = 8;
+        other.create(o);
+        std::string n = other.setNote(other.firstEvent(), 4, 8, 0);
+        other.setNote(other.nextEvent(n, 1), 4, 8, 0);
+        other.setNote(other.nextEvent(other.nextEvent(n, 1), 1), 4, 8, 0);
+        check(count(other.mei(), "<beam") == 1, "three eighths in 6/8 are one beam", other.mei());
+        check(engraves(other.mei()), clef);
+    }
+    std::printf("%s\n", failures ? "FAILED" : "all passed");
+    (void)last;
+    (void)second;
+    (void)q2;
+    return failures ? 1 : 0;
+}

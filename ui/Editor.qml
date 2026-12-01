@@ -1,0 +1,300 @@
+// The editor: a page of the score, and the palette.
+//
+// The pen writes: touching a staff with it puts a note of the palette's
+// duration at that pitch, in place of the nearest note or rest. Fingers
+// select (tap a note) and turn pages (tap the page's left or right edge).
+// Palette buttons act on the selected note, or set the duration to write.
+import QtQuick
+
+Rectangle {
+    id: editor
+    color: "white"
+
+    property var state: ({})
+    property var layout: ({ elements: [], staves: [] })
+    property string status: ""
+    signal command(string action, var args)
+    signal close()
+    signal exportPdf()
+
+    readonly property alias pageWidth: pageArea.width
+    readonly property alias pageHeight: pageArea.height
+
+    // What the pen writes
+    property int duration: 4
+    property int dots: 0
+    property bool chordMode: false
+    // Palette durations change the selection only after selecting with a
+    // finger, so they don't change what the pen just wrote
+    property bool selectedByFinger: false
+
+    readonly property var selection: state.selection || ({})
+    readonly property bool hasEvent: ["note", "chord", "rest", "mRest"].indexOf(selection.kind) >= 0
+    readonly property bool hasNote: selection.kind === "note"
+
+    readonly property var durationNames: ({ 1: "Whole", 2: "Half", 4: "Quarter", 8: "Eighth", 16: "16th", 32: "32nd", 64: "64th" })
+    readonly property var accidentalSigns: ({ s: "♯", f: "♭", n: "♮", ss: "𝄪", ff: "𝄫" })
+
+    function describe(s) {
+        if (!s || !s.kind) {
+            return ""
+        }
+        const rhythm = s.dur ? (s.dots ? "Dotted " + durationNames[s.dur].toLowerCase() : durationNames[s.dur]) : ""
+        let text = ""
+        if (s.kind === "note") {
+            const accidental = accidentalSigns[s.accid] || accidentalSigns[s.accidGes] || ""
+            text = rhythm + (s.inChord ? " chord, " : " note ") + s.pname.toUpperCase() + accidental + s.oct
+            if (s.tie) {
+                text += ", tied"
+            }
+        } else if (s.kind === "rest") {
+            text = rhythm + " rest"
+        } else if (s.kind === "mRest") {
+            text = "Measure rest"
+        } else {
+            text = s.kind
+        }
+        return s.measureN ? text + " · measure " + s.measureN : text
+    }
+
+    function elementById(id) {
+        const elements = layout.elements || []
+        for (let i = 0; i < elements.length; i++) {
+            if (elements[i].id === id) {
+                return elements[i]
+            }
+        }
+        return null
+    }
+
+    // The staff a point is on or near, and its position on it
+    function staffAt(x, y) {
+        let best = null
+        let bestDistance = Infinity
+        for (const staff of layout.staves || []) {
+            if (x < staff.left - 10 || x > staff.right + 10 || staff.lines.length < 5) {
+                continue
+            }
+            const top = staff.lines[0]
+            const bottom = staff.lines[staff.lines.length - 1]
+            const distance = y < top ? top - y : (y > bottom ? y - bottom : 0)
+            if (distance < bestDistance) {
+                best = staff
+                bestDistance = distance
+            }
+        }
+        if (!best) {
+            return null
+        }
+        const gap = (best.lines[best.lines.length - 1] - best.lines[0]) / (best.lines.length - 1)
+        // Up to five ledger lines above and below
+        if (bestDistance > 5.5 * gap) {
+            return null
+        }
+        return { staff: best, steps: Math.round((y - best.lines[0]) / (gap / 2)) }
+    }
+
+    // The note, chord or rest of a staff nearest to x
+    function eventNear(staff, x) {
+        let best = null
+        let bestDistance = Infinity
+        for (const element of layout.elements || []) {
+            if (element.staff !== staff.id || ["note", "chord", "rest", "mRest"].indexOf(element.kind) < 0) {
+                continue
+            }
+            const distance = Math.abs(element.x + element.w / 2 - x)
+            if (distance < bestDistance) {
+                best = element
+                bestDistance = distance
+            }
+        }
+        return best
+    }
+
+    function penTap(x, y) {
+        const target = staffAt(x, y)
+        if (!target) {
+            return
+        }
+        selectedByFinger = false
+        if (chordMode && hasNote) {
+            command("chordNote", { id: state.selected, steps: target.steps })
+            return
+        }
+        const event = eventNear(target.staff, x)
+        if (event) {
+            command("note", { id: event.id, steps: target.steps, dur: duration, dots: dots })
+        }
+    }
+
+    function fingerTap(x, y) {
+        if (x < pageArea.width * 0.12) {
+            command("page", { page: (state.page || 1) - 1 })
+            return
+        }
+        if (x > pageArea.width * 0.88) {
+            command("page", { page: (state.page || 1) + 1 })
+            return
+        }
+        // The smallest note or rest under the finger, or near it
+        let best = null
+        let bestDistance = 60
+        for (const element of layout.elements || []) {
+            if (["note", "chord", "rest", "mRest"].indexOf(element.kind) < 0) {
+                continue
+            }
+            const dx = Math.max(element.x - x, 0, x - element.x - element.w)
+            const dy = Math.max(element.y - y, 0, y - element.y - element.h)
+            const distance = Math.sqrt(dx * dx + dy * dy) + (element.kind === "chord" ? 5 : 0)
+            if (distance < bestDistance) {
+                best = element
+                bestDistance = distance
+            }
+        }
+        if (best) {
+            selectedByFinger = true
+            command("select", { id: best.id })
+        }
+    }
+
+    function chooseDuration(value) {
+        duration = value
+        if (selectedByFinger && hasEvent) {
+            command("duration", { id: state.selected, dur: value, dots: dots })
+        }
+    }
+
+    function toggleDot() {
+        dots = dots ? 0 : 1
+        if (selectedByFinger && hasEvent && selection.dur) {
+            command("duration", { id: state.selected, dur: selection.dur, dots: dots })
+        }
+    }
+
+    function accidental(value) {
+        if (hasNote) {
+            command("accidental", { id: state.selected, accid: selection.accid === value ? "" : value })
+        }
+    }
+
+    // Top bar
+    Rectangle {
+        id: topBar
+        anchors { top: parent.top; left: parent.left; right: parent.right }
+        height: 96
+        Row {
+            anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+            spacing: 8
+            Chip { width: 130; text: "Scores"; onClicked: editor.close() }
+        }
+        Text {
+            anchors { left: parent.left; leftMargin: 156; right: pageControls.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            text: editor.state.title || ""
+            elide: Text.ElideRight
+            font.pixelSize: 30
+            font.bold: true
+        }
+        Row {
+            id: pageControls
+            anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+            spacing: 8
+            PaletteButton { width: 64; height: 76; text: "‹"; enabled: (editor.state.page || 1) > 1; onClicked: editor.command("page", { page: editor.state.page - 1 }) }
+            Text {
+                width: 86; height: 76
+                horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                text: (editor.state.page || 1) + "/" + (editor.state.pages || 1)
+                font.pixelSize: 28
+            }
+            PaletteButton { width: 64; height: 76; text: "›"; enabled: (editor.state.page || 1) < (editor.state.pages || 1); onClicked: editor.command("page", { page: editor.state.page + 1 }) }
+            PaletteButton { width: 76; height: 76; text: "↶"; enabled: !!editor.state.canUndo; onClicked: editor.command("undo") }
+            PaletteButton { width: 76; height: 76; text: "↷"; enabled: !!editor.state.canRedo; onClicked: editor.command("redo") }
+            Chip { width: 100; text: "PDF"; onClicked: editor.exportPdf() }
+        }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 3; color: "black" }
+    }
+
+    // The page
+    Item {
+        id: pageArea
+        anchors { top: topBar.bottom; left: parent.left; right: parent.right; bottom: statusBar.top }
+        clip: true
+
+        Image {
+            anchors { left: parent.left; top: parent.top }
+            source: editor.state.image ? "file://" + editor.state.image : ""
+            cache: false
+            smooth: false
+        }
+
+        // The selection
+        Rectangle {
+            readonly property var element: editor.elementById(editor.state.selected || "")
+            visible: element !== null
+            x: element ? element.x - 8 : 0
+            y: element ? element.y - 8 : 0
+            width: element ? element.w + 16 : 0
+            height: element ? element.h + 16 : 0
+            color: "transparent"
+            border.width: 4
+            radius: 6
+        }
+
+        // The pen arrives as mouse events, fingers as touches
+        TapHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.Stylus
+            onTapped: point => editor.penTap(point.position.x, point.position.y)
+        }
+        TapHandler {
+            acceptedDevices: PointerDevice.TouchScreen
+            onTapped: point => editor.fingerTap(point.position.x, point.position.y)
+        }
+    }
+
+    // What's selected, and messages
+    Rectangle {
+        id: statusBar
+        anchors { left: parent.left; right: parent.right; bottom: palette.top }
+        height: 56
+        Rectangle { anchors.top: parent.top; width: parent.width; height: 3; color: "black" }
+        Text {
+            anchors { left: parent.left; leftMargin: 16; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+            text: editor.status || editor.describe(editor.selection)
+            elide: Text.ElideRight
+            font.pixelSize: 26
+        }
+    }
+
+    // The palette
+    Column {
+        id: palette
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 12 }
+        spacing: 10
+
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 10
+            PaletteButton { icon: "whole"; checked: editor.duration === 1; onClicked: editor.chooseDuration(1) }
+            PaletteButton { icon: "half"; checked: editor.duration === 2; onClicked: editor.chooseDuration(2) }
+            PaletteButton { icon: "quarter"; checked: editor.duration === 4; onClicked: editor.chooseDuration(4) }
+            PaletteButton { icon: "eighth"; checked: editor.duration === 8; onClicked: editor.chooseDuration(8) }
+            PaletteButton { icon: "sixteenth"; checked: editor.duration === 16; onClicked: editor.chooseDuration(16) }
+            PaletteButton { icon: "thirtysecond"; checked: editor.duration === 32; onClicked: editor.chooseDuration(32) }
+            PaletteButton { icon: "dot"; checked: editor.dots > 0; onClicked: editor.toggleDot() }
+            PaletteButton { icon: "rest"; enabled: editor.hasEvent; onClicked: editor.command("rest", { id: editor.state.selected }) }
+            PaletteButton { text: "+bar"; onClicked: editor.command("addMeasure") }
+        }
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 10
+            PaletteButton { icon: "sharp"; enabled: editor.hasNote; checked: editor.selection.accid === "s"; onClicked: editor.accidental("s") }
+            PaletteButton { icon: "flat"; enabled: editor.hasNote; checked: editor.selection.accid === "f"; onClicked: editor.accidental("f") }
+            PaletteButton { icon: "natural"; enabled: editor.hasNote; checked: editor.selection.accid === "n"; onClicked: editor.accidental("n") }
+            PaletteButton { text: "tie"; enabled: editor.hasNote; checked: !!editor.selection.tie; onClicked: editor.command("tie", { id: editor.state.selected }) }
+            PaletteButton { text: "+♪"; checked: editor.chordMode; onClicked: editor.chordMode = !editor.chordMode }
+            PaletteButton { text: "▲"; enabled: editor.hasNote; onClicked: editor.command("transpose", { id: editor.state.selected, steps: 1 }) }
+            PaletteButton { text: "▼"; enabled: editor.hasNote; onClicked: editor.command("transpose", { id: editor.state.selected, steps: -1 }) }
+            PaletteButton { text: "◀"; onClicked: editor.command("move", { id: editor.state.selected, direction: -1 }) }
+            PaletteButton { text: "▶"; onClicked: editor.command("move", { id: editor.state.selected, direction: 1 }) }
+        }
+    }
+}

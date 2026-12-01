@@ -1,15 +1,21 @@
-// Score's backend: holds the score, engraves it with Verovio and draws its
-// pages for the frontend. AppLoad starts it with its socket path as the first
-// argument, in the application directory.
+// Score's backend: holds the score, applies the frontend's edits, engraves it
+// with Verovio and draws its pages. AppLoad starts it with its socket path as
+// the first argument, in the application directory.
 //
-// Messages carry JSON. Page images and their element lists are written to
-// files in /tmp/score, whose paths the messages carry.
+// The frontend sends commands as JSON ({"action": …}); after each, the
+// backend answers with the editor's state. Page images and the positions of
+// what's on them are written to files in /tmp/score, whose paths the state
+// carries. Scores are saved as MEI in ~/.local/share/score/scores, after every
+// edit.
 
 #include "appload.h"
 #include "engraver.h"
+#include "score.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -19,27 +25,25 @@
 #include <iostream>
 
 // Must match ui/main.qml
-constexpr int MSG_OPEN = 1;       // {path?, width, height}: load a score, laid out for that page size
-constexpr int MSG_PAGE = 2;       // {page}: draw a page
-constexpr int MSG_EXPORT_PDF = 3; // {path}: write the score as a PDF
-constexpr int MSG_READY = 100;
-constexpr int MSG_OPENED = 101;   // {path, title, pages}
-constexpr int MSG_DRAWN = 102;    // {page, pages, image, elements}
+constexpr int MSG_COMMAND = 1;  // frontend -> backend: {action, …}
+constexpr int MSG_READY = 100;  // backend -> frontend
+constexpr int MSG_STATE = 101;  // the editor's state, after each command
+constexpr int MSG_FILES = 102;  // {files: [{path, title, modified}]}
 constexpr int MSG_EXPORTED = 103; // {path}
-constexpr int MSG_ERROR = 104;    // {message}
+constexpr int MSG_ERROR = 104;  // {message}
 
 namespace {
 
 const QString outputDir = QStringLiteral("/tmp/score");
 
+QString scoresDir()
+{
+    return QDir::homePath() + QStringLiteral("/.local/share/score/scores");
+}
+
 std::string json(const QJsonObject &object)
 {
     return QJsonDocument(object).toJson(QJsonDocument::Compact).toStdString();
-}
-
-QJsonObject parse(const std::string &contents)
-{
-    return QJsonDocument::fromJson(QByteArray::fromStdString(contents)).object();
 }
 
 QString readFile(const QString &path, bool *ok)
@@ -48,6 +52,258 @@ QString readFile(const QString &path, bool *ok)
     *ok = file.open(QIODevice::ReadOnly);
     return *ok ? QString::fromUtf8(file.readAll()) : QString();
 }
+
+bool writeFile(const QString &path, const QByteArray &data)
+{
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile file(path + QStringLiteral(".new"));
+    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size()) {
+        return false;
+    }
+    file.close();
+    QFile::remove(path);
+    return QFile::rename(path + QStringLiteral(".new"), path);
+}
+
+// A file name for a new score: its title, made unique
+QString newScorePath(const QString &title)
+{
+    QString base = title;
+    base.replace(QRegularExpression(QStringLiteral("[/\\\\:*?\"<>|]")), QStringLiteral("-"));
+    if (base.trimmed().isEmpty()) {
+        base = QStringLiteral("Untitled");
+    }
+    QString path = scoresDir() + "/" + base + ".mei";
+    for (int n = 2; QFile::exists(path); n++) {
+        path = QStringLiteral("%1/%2 %3.mei").arg(scoresDir(), base).arg(n);
+    }
+    return path;
+}
+
+class Editor {
+public:
+    Editor(appload::Connection &appload)
+        : m_appload(appload)
+        , m_engraver("backend/verovio")
+    {
+        QDir().mkpath(outputDir);
+    }
+
+    void handle(const QJsonObject &command)
+    {
+        const QString action = command.value("action").toString();
+        const std::string id = command.value("id").toString().toStdString();
+        const int steps = command.value("steps").toInt();
+        const int duration = command.value("dur").toInt(4);
+        const int dots = command.value("dots").toInt(0);
+        std::string selected;
+        bool edited = true;
+
+        if (action == "size") {
+            m_width = command.value("width").toInt(954);
+            m_height = command.value("height").toInt(1500);
+            m_engraver.setPageSize(m_width, m_height);
+            edited = false;
+        } else if (action == "files") {
+            sendFiles();
+            return;
+        } else if (action == "open") {
+            const QString path = command.value("path").toString();
+            bool ok = false;
+            const QString mei = readFile(path, &ok);
+            std::string error;
+            if (!ok || !m_score.load(mei.toStdString(), &error)) {
+                sendError(QStringLiteral("Couldn't open %1 %2").arg(QFileInfo(path).fileName(), QString::fromStdString(error)));
+                return;
+            }
+            // Samples open as new scores, so they aren't changed
+            m_path = path.startsWith(scoresDir()) ? path : newScorePath(QString::fromStdString(m_score.title()));
+            m_selected = m_score.firstEvent();
+            m_page = 1;
+            edited = false;
+            reengrave();
+        } else if (action == "new") {
+            NewScoreOptions options;
+            options.title = command.value("title").toString("Untitled").toStdString();
+            options.composer = command.value("composer").toString().toStdString();
+            options.instrument = command.value("instrument").toString("treble").toStdString();
+            options.fifths = command.value("fifths").toInt(0);
+            options.beats = command.value("beats").toInt(4);
+            options.beatUnit = command.value("beatUnit").toInt(4);
+            options.measures = command.value("measures").toInt(8);
+            m_score.create(options);
+            m_path = newScorePath(QString::fromStdString(options.title));
+            m_selected = m_score.firstEvent();
+            m_page = 1;
+            save();
+            reengrave();
+            edited = false;
+        } else if (action == "page") {
+            m_page = command.value("page").toInt(1);
+            edited = false;
+        } else if (action == "select") {
+            m_selected = id;
+            edited = false;
+        } else if (action == "move") {
+            selected = m_score.nextEvent(id, command.value("direction").toInt(1));
+            if (!selected.empty()) {
+                m_selected = selected;
+            }
+            edited = false;
+        } else if (action == "note") {
+            selected = m_score.setNote(id, steps, duration, dots);
+        } else if (action == "chordNote") {
+            selected = m_score.addToChord(id, steps);
+        } else if (action == "duration") {
+            selected = m_score.setDuration(id, duration, dots);
+        } else if (action == "rest") {
+            selected = m_score.makeRest(id);
+        } else if (action == "accidental") {
+            selected = m_score.setAccidental(id, command.value("accid").toString().toStdString());
+        } else if (action == "transpose") {
+            selected = m_score.transpose(id, steps);
+        } else if (action == "tie") {
+            selected = m_score.toggleTie(id);
+        } else if (action == "addMeasure") {
+            selected = m_score.appendMeasure();
+        } else if (action == "deleteMeasure") {
+            selected = m_score.deleteMeasure(command.value("measure").toString().toStdString());
+        } else if (action == "undo" || action == "redo") {
+            if (action == "undo" ? m_score.undo() : m_score.redo()) {
+                selected = m_selected; // kept if it still exists
+            } else {
+                edited = false;
+            }
+        } else if (action == "exportPdf") {
+            exportPdf(command.value("path").toString());
+            return;
+        } else {
+            sendError(QStringLiteral("Unknown action %1").arg(action));
+            return;
+        }
+
+        if (edited) {
+            if (selected.empty()) {
+                sendState(); // nothing changed
+                return;
+            }
+            m_selected = selected;
+            save();
+            reengrave();
+            // Follow the selection to its page
+            if (const int page = m_engraver.pageOf(m_selected); page > 0) {
+                m_page = page;
+            }
+        }
+        sendState();
+    }
+
+    void sendError(const QString &message)
+    {
+        std::cerr << message.toStdString() << std::endl;
+        m_appload.send(MSG_ERROR, json({ { "message", message } }));
+    }
+
+private:
+    void reengrave()
+    {
+        if (!m_engraver.loadMei(m_score.mei())) {
+            sendError(QStringLiteral("Verovio couldn't engrave the score"));
+        }
+    }
+
+    void save()
+    {
+        if (!m_path.isEmpty() && !writeFile(m_path, QByteArray::fromStdString(m_score.mei()))) {
+            sendError(QStringLiteral("Couldn't save %1").arg(m_path));
+        }
+    }
+
+    void sendState()
+    {
+        const int pages = std::max(1, m_engraver.pageCount());
+        m_page = std::clamp(m_page, 1, pages);
+        std::vector<PageElement> elements;
+        std::vector<PageStaff> staves;
+        const QImage image = m_engraver.renderPage(m_page, &elements, &staves);
+
+        // New file names each time, so the frontend doesn't show cached ones
+        for (const QString &old : QDir(outputDir).entryList({ "page-*" })) {
+            QFile::remove(outputDir + "/" + old);
+        }
+        m_drawCount++;
+        const QString imagePath = QStringLiteral("%1/page-%2.png").arg(outputDir).arg(m_drawCount);
+        image.save(imagePath);
+
+        QJsonArray elementList;
+        for (const PageElement &element : elements) {
+            elementList.append(QJsonObject { { "id", QString::fromStdString(element.id) },
+                { "kind", QString::fromStdString(element.kind) },
+                { "measure", QString::fromStdString(element.measure) },
+                { "staff", QString::fromStdString(element.staff) },
+                { "x", element.rect.x() }, { "y", element.rect.y() },
+                { "w", element.rect.width() }, { "h", element.rect.height() } });
+        }
+        QJsonArray staffList;
+        for (const PageStaff &staff : staves) {
+            QJsonArray lines;
+            for (double line : staff.lines) {
+                lines.append(line);
+            }
+            staffList.append(QJsonObject { { "id", QString::fromStdString(staff.id) },
+                { "measure", QString::fromStdString(staff.measure) }, { "n", staff.n },
+                { "left", staff.left }, { "right", staff.right }, { "lines", lines } });
+        }
+        const QString layoutPath = QStringLiteral("%1/page-%2.json").arg(outputDir).arg(m_drawCount);
+        writeFile(layoutPath, QJsonDocument(QJsonObject { { "elements", elementList }, { "staves", staffList } })
+                                  .toJson(QJsonDocument::Compact));
+
+        const QJsonObject selection = QJsonDocument::fromJson(QByteArray::fromStdString(m_score.describe(m_selected))).object();
+        m_appload.send(MSG_STATE, json({ { "title", QString::fromStdString(m_score.title()) },
+            { "path", m_path }, { "page", m_page }, { "pages", pages },
+            { "image", imagePath }, { "layout", layoutPath },
+            { "selected", QString::fromStdString(m_selected) }, { "selection", selection },
+            { "canUndo", m_score.canUndo() }, { "canRedo", m_score.canRedo() } }));
+    }
+
+    void sendFiles()
+    {
+        QJsonArray files;
+        const QFileInfoList entries = QDir(scoresDir()).entryInfoList({ "*.mei" }, QDir::Files, QDir::Time);
+        for (const QFileInfo &entry : entries) {
+            files.append(QJsonObject { { "path", entry.absoluteFilePath() }, { "title", entry.completeBaseName() },
+                { "modified", entry.lastModified().toString(Qt::ISODate) } });
+        }
+        // Samples, to try the app
+        for (const QFileInfo &entry : QDir(QStringLiteral("backend/samples")).entryInfoList({ "*.mei" }, QDir::Files)) {
+            files.append(QJsonObject { { "path", entry.absoluteFilePath() }, { "title", entry.completeBaseName() },
+                { "sample", true } });
+        }
+        m_appload.send(MSG_FILES, json({ { "files", files } }));
+    }
+
+    void exportPdf(QString path)
+    {
+        if (path.isEmpty()) {
+            path = outputDir + "/" + QString::fromStdString(m_score.title()) + ".pdf";
+        }
+        if (m_engraver.exportPdf(path)) {
+            m_appload.send(MSG_EXPORTED, json({ { "path", path } }));
+        } else {
+            sendError(QStringLiteral("Couldn't write %1").arg(path));
+        }
+    }
+
+    appload::Connection &m_appload;
+    Score m_score;
+    Engraver m_engraver;
+    QString m_path;
+    std::string m_selected;
+    int m_page = 1;
+    int m_width = 954;
+    int m_height = 1500;
+    int m_drawCount = 0;
+};
 
 } // namespace
 
@@ -67,15 +323,7 @@ int main(int argc, char *argv[])
         perror("connect");
         return 1;
     }
-
-    Engraver engraver("backend/verovio");
-    QDir().mkpath(outputDir);
-    int drawCount = 0;
-
-    auto error = [&](const QString &message) {
-        std::cerr << message.toStdString() << std::endl;
-        appload.send(MSG_ERROR, json({ { "message", message } }));
-    };
+    Editor editor(appload);
 
     appload::Message message;
     while (appload.receive(&message)) {
@@ -85,56 +333,9 @@ int main(int argc, char *argv[])
         case appload::MSG_NEW_FRONTEND:
             appload.send(MSG_READY, "{}");
             break;
-        case MSG_OPEN: {
-            const QJsonObject request = parse(message.contents);
-            const QString path = request.value("path").toString("backend/samples/sample.mei");
-            bool ok = false;
-            const QString mei = readFile(path, &ok);
-            if (!ok || !engraver.loadMei(mei.toStdString())) {
-                error(QStringLiteral("Couldn't open %1").arg(path));
-                break;
-            }
-            engraver.setPageSize(request.value("width").toInt(954), request.value("height").toInt(1500));
-            const auto title = QRegularExpression(QStringLiteral("<title[^>]*>([^<]*)</title>")).match(mei);
-            appload.send(MSG_OPENED, json({ { "path", path }, { "pages", engraver.pageCount() },
-                { "title", title.hasMatch() ? title.captured(1).trimmed() : QStringLiteral("Untitled") } }));
+        case MSG_COMMAND:
+            editor.handle(QJsonDocument::fromJson(QByteArray::fromStdString(message.contents)).object());
             break;
-        }
-        case MSG_PAGE: {
-            const int page = std::clamp(parse(message.contents).value("page").toInt(1), 1, std::max(1, engraver.pageCount()));
-            std::vector<PageElement> elements;
-            const QImage image = engraver.renderPage(page, &elements);
-            // A new name each time, so the frontend doesn't show a cached image
-            for (const QString &old : QDir(outputDir).entryList({ "page-*" })) {
-                QFile::remove(outputDir + "/" + old);
-            }
-            const QString imagePath = QStringLiteral("%1/page-%2.png").arg(outputDir).arg(++drawCount);
-            image.save(imagePath);
-            QJsonArray list;
-            for (const PageElement &element : elements) {
-                list.append(QJsonObject { { "id", QString::fromStdString(element.id) },
-                    { "kind", QString::fromStdString(element.kind) },
-                    { "x", element.rect.x() }, { "y", element.rect.y() },
-                    { "w", element.rect.width() }, { "h", element.rect.height() } });
-            }
-            const QString elementsPath = QStringLiteral("%1/page-%2.json").arg(outputDir).arg(drawCount);
-            QFile file(elementsPath);
-            if (file.open(QIODevice::WriteOnly)) {
-                file.write(QJsonDocument(list).toJson(QJsonDocument::Compact));
-            }
-            appload.send(MSG_DRAWN, json({ { "page", page }, { "pages", engraver.pageCount() },
-                { "image", imagePath }, { "elements", elementsPath } }));
-            break;
-        }
-        case MSG_EXPORT_PDF: {
-            const QString path = parse(message.contents).value("path").toString(outputDir + "/score.pdf");
-            if (engraver.exportPdf(path)) {
-                appload.send(MSG_EXPORTED, json({ { "path", path } }));
-            } else {
-                error(QStringLiteral("Couldn't write %1").arg(path));
-            }
-            break;
-        }
         default:
             std::cerr << "Unknown message type " << message.type << std::endl;
         }
