@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Writes samples/sample.mei: Beethoven's Ode to Joy theme for piano, in D major.
+# Writes samples/Ode to Joy.mei: Beethoven's Ode to Joy theme for piano, in D major.
 melody = """
 f#4 f#4 g4 a4 | a4 g4 f#4 e4 | d4 d4 e4 f#4 | f#4. e8 e2 |
 f#4 f#4 g4 a4 | a4 g4 f#4 e4 | d4 d4 e4 f#4 | e4. d8 d2 |
