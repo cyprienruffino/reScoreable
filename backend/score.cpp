@@ -1239,6 +1239,67 @@ std::string Score::setChordSymbol(const std::string &eventId, const std::string 
     return eventId;
 }
 
+std::string Score::lyricOf(const std::string &noteId) const
+{
+    pugi::xml_node event = eventOf(byId(noteId));
+    pugi::xml_node syl = event.child("verse").child("syl");
+    if (!syl) {
+        return "";
+    }
+    std::string text = syl.text().get();
+    if (std::string_view(syl.attribute("con").value()) == "d") {
+        text += "-";
+    }
+    return text;
+}
+
+std::string Score::setLyric(const std::string &noteId, const std::string &input)
+{
+    pugi::xml_node event = eventOf(byId(noteId));
+    const std::string name = event.name();
+    if (name != "note" && name != "chord") {
+        return "";
+    }
+    snapshot();
+    event.remove_child("verse");
+    std::string text = input;
+    const bool continues = !text.empty() && text.back() == '-';
+    if (continues) {
+        text.pop_back();
+    }
+    if (!text.empty()) {
+        pugi::xml_node verse = event.append_child("verse");
+        verse.append_attribute("xml:id") = newId().c_str();
+        verse.append_attribute("n") = 1;
+        pugi::xml_node syl = verse.append_child("syl");
+        syl.append_attribute("xml:id") = newId().c_str();
+        syl.text().set(text.c_str());
+        if (continues) {
+            syl.append_attribute("con") = "d";
+        }
+    }
+    // Word positions, from whether the syllables before and after join
+    auto joinedFrom = [&](pugi::xml_node e) {
+        pugi::xml_node previous = eventOf(byId(nextEvent(e.attribute("xml:id").value(), -1)));
+        return std::string_view(previous.child("verse").child("syl").attribute("con").value()) == "d";
+    };
+    auto setPosition = [&](pugi::xml_node e) {
+        pugi::xml_node syl = e.child("verse").child("syl");
+        if (!syl) {
+            return;
+        }
+        const bool from = joinedFrom(e);
+        const bool to = std::string_view(syl.attribute("con").value()) == "d";
+        syl.remove_attribute("wordpos");
+        if (from || to) {
+            syl.append_attribute("wordpos") = from ? (to ? "m" : "t") : "i";
+        }
+    };
+    setPosition(event);
+    setPosition(eventOf(byId(nextEvent(event.attribute("xml:id").value(), 1))));
+    return noteId;
+}
+
 // Navigation
 
 std::string Score::nextEvent(const std::string &eventId, int direction) const
@@ -1312,6 +1373,14 @@ std::string Score::describe(const std::string &id) const
         out << R"(,"pname":")" << node.attribute("pname").value() << R"(","oct":)" << node.attribute("oct").as_int()
             << R"(,"accid":")" << node.attribute("accid").value() << R"(","accidGes":")" << node.attribute("accid.ges").value()
             << R"(","tie":")" << node.attribute("tie").value() << R"(","inChord":)" << (rhythm != node ? "true" : "false");
+        std::string lyric;
+        for (char c : lyricOf(id)) {
+            if (c == '"' || c == '\\') {
+                lyric += '\\';
+            }
+            lyric += c;
+        }
+        out << R"(,"lyric":")" << lyric << '"';
     }
     if (staff) {
         out << R"(,"staff":)" << staff.attribute("n").as_int() << R"(,"clef":")" << clefOf(staff) << '"';

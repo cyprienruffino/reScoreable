@@ -73,6 +73,10 @@ public:
     std::string toggleTriplet(const std::string &eventId);
     // A chord symbol ("Cmaj7", "F#m7b5/E") on the event, or "" to remove it
     std::string setChordSymbol(const std::string &eventId, const std::string &symbol);
+    // The lyric syllable under a note (verse 1), "" to remove it; a trailing
+    // "-" joins it to the next syllable
+    std::string setLyric(const std::string &noteId, const std::string &text);
+    std::string lyricOf(const std::string &noteId) const;
 
     // The next or previous note, chord or rest in the same staff, across
     // measures

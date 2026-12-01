@@ -158,6 +158,23 @@ int main()
         check(engraves(v.mei()), "two voices engrave");
     }
 
+    // Lyrics
+    {
+        Score l;
+        l.create({});
+        const std::string a = l.setNote(l.firstEvent(), 4, 4, 0);
+        const std::string b = l.setNote(l.nextEvent(a, 1), 3, 4, 0);
+        const std::string c = l.setNote(l.nextEvent(b, 1), 2, 4, 0);
+        l.setLyric(a, "Hap-");
+        l.setLyric(b, "py");
+        l.setLyric(c, "day");
+        const std::string m = l.mei();
+        check(count(m, R"(<syl [^>]*>Hap</syl>)") == 1 && count(m, R"(con="d")") == 1, "a syllable joined to the next", m);
+        check(count(m, R"(wordpos="i")") == 1 && count(m, R"(wordpos="t")") == 1, "word positions", m);
+        check(l.lyricOf(a) == "Hap-" && l.lyricOf(c) == "day", "lyrics read back");
+        check(engraves(m), "lyrics engrave");
+    }
+
     // Rests follow the beats: a 16th on beat 1 leaves a 16th rest, an eighth
     // rest, then a half and a quarter... in 4/4: 16th, 8th, quarter, half
     {

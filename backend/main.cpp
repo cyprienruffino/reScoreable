@@ -189,6 +189,18 @@ public:
             selected = m_score.setDynamic(id, command.value("dynamic").toString().toStdString());
         } else if (action == "slur") {
             selected = m_score.toggleSlur(id);
+        } else if (action == "lyric") {
+            selected = m_score.setLyric(id, command.value("text").toString().trimmed().toStdString());
+            // Typing lyrics moves on to the next note
+            if (!selected.empty() && command.value("advance").toBool()) {
+                for (std::string next = m_score.nextEvent(selected, 1); !next.empty(); next = m_score.nextEvent(next, 1)) {
+                    const QJsonObject described = QJsonDocument::fromJson(QByteArray::fromStdString(m_score.describe(next))).object();
+                    if (described.value("kind").toString() == "note") {
+                        selected = next;
+                        break;
+                    }
+                }
+            }
         } else if (action == "triplet") {
             selected = m_score.toggleTriplet(id);
         } else if (action == "chordSymbol") {
