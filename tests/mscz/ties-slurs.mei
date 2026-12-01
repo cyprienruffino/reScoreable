@@ -36,6 +36,7 @@
       </measure>
       <measure xml:id="m4" n="4" right="end">
         <staff n="1"><layer n="1">
+          <note xml:id="g1" pname="a" oct="4" dur="8" grace="unacc"/>
           <note xml:id="n10" pname="g" oct="4" dur="1"/>
         </layer></staff>
       </measure>

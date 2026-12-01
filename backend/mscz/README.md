@@ -65,7 +65,8 @@ What can't be converted is dropped, with one warning per kind of thing in
 | `artic` stacc, acc, ten, marc, stacciss, spicc, ten-stacc, acc-stacc, marc-stacc, acc-soft, upbow, dnbow, harm, snap, stop, open | Articulation |
 | measure `right` end/dbl/rptend/rptboth/dashed/dotted/heavy/dblheavy/invis, `left` rptstart | BarLine, startRepeat/endRepeat |
 
-Reading MuseScore files (3.x and 4.x) maps the same things back. MEI is
+Reading MuseScore files (4.x, 3.x, and the first voice of 2.x) maps the same
+things back. MEI is
 written in the editor's style: `keysig`, `meter.count`/`meter.unit`, `accid`
 for displayed accidentals and `accid.ges` for the others, `@tie`, controls
 with `startid` and `tstamp`. Since Verovio doesn't beam automatically, beams
@@ -92,7 +93,7 @@ build-mscz/mscz-convert /tmp/ode.mscz /tmp/ode.mei
 ```
 
 `mscz-tests` converts `samples/sample.mei`, `spike/*.mei` and `tests/mscz/*.mei`
-(ties across barlines and in chords, slurs, triplets and quintuplets, lyrics
+(ties across barlines and in chords, slurs, grace notes, triplets and quintuplets, lyrics
 in two verses, chord symbols, dynamics, tempo, fermatas, articulations,
 repeats, a 6/8 and a 3/4 pickup, rests and measure rests, two voices, treble
 8vb and bass and tenor clefs, key and meter changes) to MuseScore and back,
@@ -101,6 +102,9 @@ MuseScore files listed in `tests/mscz/musescore/files.txt` are also read.
 
 `tests/mscz/validate-musescore.sh build-mscz <mscore>` then has MuseScore
 itself open each converted file, render it (`build-mscz/validate/*.png`) and
-re-save it; the re-saved file must convert back to the same music.
+re-save it; the re-saved file must convert back to the same music. Validated
+with MuseScore 4.7.4 (nixpkgs); `tests/mscz/musescore/*.ms47.mscz` are its
+re-saved files. The library also runs on the tablet (cross-built `mscz-tests`
+passes there).
 MuseScore 4 runs headless with `QT_QPA_PLATFORM=offscreen` (`mscore` from
 `nix shell nixpkgs#musescore`).

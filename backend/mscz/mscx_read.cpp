@@ -286,8 +286,13 @@ struct Reader {
                 if (mn.child("irregular").text().as_int(0)) m.irregular = true;
                 if (mn.attribute("len")) m.metcon = false;
             }
+            // MuseScore 2 has no <voice>: the measure holds the first voice,
+            // the others after <track> elements
+            std::vector<pugi::xml_node> voices;
+            for (pugi::xml_node vn : mn.children("voice")) voices.push_back(vn);
+            if (voices.empty()) voices.push_back(mn);
             // Meter at the start of this measure (TimeSig at tick 0 of any voice)
-            for (pugi::xml_node v : mn.children("voice"))
+            for (pugi::xml_node v : voices)
                 for (pugi::xml_node e : v.children()) {
                     std::string n = e.name();
                     if (n == "TimeSig") {
@@ -312,7 +317,7 @@ struct Reader {
                 m.len = len;
             }
             int v = 0;
-            for (pugi::xml_node vn : mn.children("voice")) {
+            for (pugi::xml_node vn : voices) {
                 Layer layer;
                 layer.n = v + 1;
                 readVoice(vn, mi, s, v, &layer, &key, len);
@@ -392,7 +397,16 @@ struct Reader {
         char fermata = 0;
         for (pugi::xml_node e : vn.children()) {
             std::string name = e.name();
-            if (name == "location") {
+            if (name == "track") {
+                if (e.text().as_int(0) % 4 != 0) {
+                    w->add("MuseScore 2 voices 2-4 dropped");
+                    break;
+                }
+            } else if (name == "tick" || name == "Measure" || name == "voice" || name == "startRepeat" || name == "endRepeat" ||
+                       name == "irregular" || name == "stretch" || name == "LayoutBreak" || name == "vspacer" ||
+                       name == "vspacerDown" || name == "vspacerUp" || name == "noOffset" || name == "breakMultiMeasureRest") {
+                // measure properties (seen when reading MuseScore 2 measures as voices)
+            } else if (name == "location") {
                 // Moves the position; forward past the content leaves a gap.
                 // Backward moves place annotations (e.g. chord symbols over a
                 // measure rest)
