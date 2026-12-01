@@ -16,6 +16,7 @@ Rectangle {
     readonly property int msgFiles: 102
     readonly property int msgExported: 103
     readonly property int msgError: 104
+    readonly property int msgSharing: 105
 
     // AppLoad closes the app when its root item sends this
     signal close()
@@ -28,6 +29,8 @@ Rectangle {
     // What's on the current page: {elements, staves}
     property var layout: ({ elements: [], staves: [] })
     property string status: ""
+    property bool sharing: false
+    property string shareUrl: ""
 
     function unloading() {
         backend.terminate()
@@ -92,6 +95,10 @@ Rectangle {
             case root.msgError:
                 root.status = message.message
                 break
+            case root.msgSharing:
+                root.sharing = message.on
+                root.shareUrl = message.url
+                break
             }
         }
     }
@@ -108,7 +115,18 @@ Rectangle {
         files: root.files
         onOpen: path => root.openScore(path)
         onQuit: root.close()
+        sharing: root.sharing
+        shareUrl: root.shareUrl
+        onShare: on => root.command("share", { on: on })
         onCreate: options => root.newScore(options)
+    }
+
+    // Uploads arrive in the scores folder: the list follows while sharing
+    Timer {
+        interval: 4000
+        repeat: true
+        running: root.sharing && !root.editing
+        onTriggered: root.command("files")
     }
 
     Editor {

@@ -9,6 +9,9 @@ Rectangle {
     signal open(string path)
     signal create(var options)
     signal quit()
+    signal share(bool on)
+    property bool sharing: false
+    property string shareUrl: ""
 
     // The new score's settings
     property string instrument: "treble"
@@ -76,6 +79,18 @@ Rectangle {
                 visible: scores.files.length === 0
                 text: "No scores yet"
                 font.pixelSize: 30
+            }
+        }
+
+        Row {
+            spacing: 16
+            Chip { text: scores.sharing ? "Stop sharing" : "Share over Wi-Fi"; checked: scores.sharing; onClicked: scores.share(!scores.sharing) }
+            Text {
+                height: 72
+                verticalAlignment: Text.AlignVCenter
+                visible: scores.sharing
+                text: "Open " + scores.shareUrl.replace("http://", "") + "\nin a browser on the same network"
+                font.pixelSize: 24
             }
         }
 

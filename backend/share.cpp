@@ -1,0 +1,352 @@
+#include "share.h"
+
+#include "toolkit.h"
+
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QHostAddress>
+#include <QNetworkInterface>
+#include <QRegularExpression>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QThread>
+#include <QUrl>
+
+#include <mutex>
+#include <vector>
+
+namespace {
+
+constexpr qint64 MAX_UPLOAD = 32 * 1024 * 1024;
+
+QString htmlEscape(const QString &text)
+{
+    return text.toHtmlEscaped();
+}
+
+// Splits a multipart/form-data body into (filename, contents) pairs
+std::vector<std::pair<QString, QByteArray>> parseMultipart(const QByteArray &body, const QByteArray &boundary)
+{
+    std::vector<std::pair<QString, QByteArray>> files;
+    const QByteArray delimiter = "--" + boundary;
+    qsizetype at = body.indexOf(delimiter);
+    while (at >= 0) {
+        at += delimiter.size();
+        if (body.mid(at, 2) == "--") {
+            break;
+        }
+        const qsizetype headersEnd = body.indexOf("\r\n\r\n", at);
+        const qsizetype next = body.indexOf(delimiter, headersEnd);
+        if (headersEnd < 0 || next < 0) {
+            break;
+        }
+        const QByteArray headers = body.mid(at, headersEnd - at);
+        const qsizetype nameAt = headers.indexOf("filename=\"");
+        if (nameAt >= 0) {
+            const qsizetype nameEnd = headers.indexOf('"', nameAt + 10);
+            const QString filename = QString::fromUtf8(headers.mid(nameAt + 10, nameEnd - nameAt - 10));
+            // The part ends with \r\n before the next delimiter
+            const QByteArray contents = body.mid(headersEnd + 4, next - headersEnd - 4 - 2);
+            if (!filename.isEmpty()) {
+                files.emplace_back(QFileInfo(filename).fileName(), contents);
+            }
+        }
+        at = next;
+    }
+    return files;
+}
+
+QString uniquePath(const QString &dir, QString base, const QString &extension)
+{
+    base.replace(QRegularExpression(QStringLiteral("[/\\\\:*?\"<>|]")), QStringLiteral("-"));
+    QString path = dir + "/" + base + "." + extension;
+    for (int n = 2; QFile::exists(path); n++) {
+        path = QStringLiteral("%1/%2 %3.%4").arg(dir, base).arg(n).arg(extension);
+    }
+    return path;
+}
+
+} // namespace
+
+struct ShareServer::State {
+    QString scoresDir;
+    std::string resources;
+    std::vector<Converter> converters;
+    std::mutex verovio; // one MusicXML conversion at a time
+
+    QByteArray page(const QString &message) const
+    {
+        QString html = QStringLiteral(
+            "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">"
+            "<title>Score</title><style>body{font-family:sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem}"
+            "table{border-collapse:collapse;width:100%}td{padding:.4rem;border-bottom:1px solid #ccc}"
+            "a{margin-right:.8rem}.msg{background:#eef;padding:.6rem}</style></head><body><h1>Scores on the tablet</h1>");
+        if (!message.isEmpty()) {
+            html += "<p class=\"msg\">" + htmlEscape(message) + "</p>";
+        }
+        html += "<table>";
+        const QFileInfoList entries = QDir(scoresDir).entryInfoList({ "*.mei" }, QDir::Files, QDir::Time);
+        for (const QFileInfo &entry : entries) {
+            const QString name = entry.completeBaseName();
+            const QString encoded = QString::fromUtf8(QUrl::toPercentEncoding(name));
+            html += "<tr><td>" + htmlEscape(name) + "</td><td>" + entry.lastModified().toString("yyyy-MM-dd hh:mm") + "</td><td>";
+            html += "<a href=\"/download/" + encoded + ".mei\">MEI</a>";
+            for (const Converter &converter : converters) {
+                if (converter.fromMei) {
+                    html += "<a href=\"/download/" + encoded + "." + converter.extension + "\">" + htmlEscape(converter.label) + "</a>";
+                }
+            }
+            html += "</td></tr>";
+        }
+        if (entries.isEmpty()) {
+            html += "<tr><td>No scores yet</td></tr>";
+        }
+        QString accepted = ".mei,.musicxml,.xml,.mxl";
+        for (const Converter &converter : converters) {
+            if (converter.toMei) {
+                accepted += ",." + converter.extension;
+            }
+        }
+        html += "</table><h2>Add scores</h2><p>MEI, MusicXML";
+        for (const Converter &converter : converters) {
+            if (converter.toMei) {
+                html += ", " + htmlEscape(converter.label);
+            }
+        }
+        html += "</p><form method=\"post\" action=\"/upload\" enctype=\"multipart/form-data\">"
+                "<input type=\"file\" name=\"files\" multiple accept=\"" + accepted + "\"> <button>Upload</button></form>"
+                "</body></html>";
+        return html.toUtf8();
+    }
+
+    // Saves an uploaded file as an MEI score; returns what happened
+    QString save(const QString &filename, const QByteArray &contents)
+    {
+        const QFileInfo info(filename);
+        const QString extension = info.suffix().toLower();
+        const QString base = info.completeBaseName();
+        QString error;
+        std::string mei;
+        if (extension == "mei") {
+            mei = contents.toStdString();
+        } else if (extension == "musicxml" || extension == "xml" || extension == "mxl") {
+            std::lock_guard lock(verovio);
+            vrv::Toolkit toolkit(false);
+            toolkit.SetResourcePath(resources);
+            if (extension == "mxl") {
+                toolkit.LoadZipDataBuffer(reinterpret_cast<const unsigned char *>(contents.constData()), int(contents.size()));
+            } else {
+                toolkit.LoadData(contents.toStdString());
+            }
+            mei = toolkit.GetPageCount() > 0 ? toolkit.GetMEI() : "";
+            if (mei.empty()) {
+                error = QStringLiteral("not a MusicXML file Verovio can read");
+            }
+        } else {
+            bool handled = false;
+            for (const Converter &converter : converters) {
+                if (converter.toMei && converter.extension == extension) {
+                    mei = converter.toMei(contents, &error);
+                    handled = true;
+                }
+            }
+            if (!handled) {
+                error = QStringLiteral("unknown file type");
+            }
+        }
+        if (mei.empty()) {
+            return filename + ": " + (error.isEmpty() ? QStringLiteral("couldn't convert it") : error);
+        }
+        QDir().mkpath(scoresDir);
+        QFile file(uniquePath(scoresDir, base, "mei"));
+        if (!file.open(QIODevice::WriteOnly) || file.write(QByteArray::fromStdString(mei)) < 0) {
+            return filename + ": couldn't save it";
+        }
+        return filename + ": added as " + QFileInfo(file.fileName()).completeBaseName();
+    }
+
+    void respond(QTcpSocket *socket, const QByteArray &status, const QByteArray &type, const QByteArray &body,
+        const QByteArray &extraHeaders = {})
+    {
+        socket->write("HTTP/1.1 " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: "
+            + QByteArray::number(body.size()) + "\r\nConnection: close\r\n" + extraHeaders + "\r\n");
+        socket->write(body);
+        socket->disconnectFromHost();
+    }
+
+    void handle(QTcpSocket *socket, const QByteArray &method, const QString &path, const QByteArray &contentType,
+        const QByteArray &body)
+    {
+        if (method == "GET" && (path == "/" || path.isEmpty())) {
+            respond(socket, "200 OK", "text/html; charset=utf-8", page({}));
+            return;
+        }
+        if (method == "GET" && path.startsWith("/download/")) {
+            const QString name = QFileInfo(path.mid(10)).fileName(); // no directories
+            const QString base = QFileInfo(name).completeBaseName();
+            const QString extension = QFileInfo(name).suffix().toLower();
+            QFile file(scoresDir + "/" + base + ".mei");
+            if (!file.open(QIODevice::ReadOnly)) {
+                respond(socket, "404 Not Found", "text/plain", "No such score");
+                return;
+            }
+            const QByteArray mei = file.readAll();
+            QByteArray data;
+            QByteArray type = "application/octet-stream";
+            QString error;
+            if (extension == "mei") {
+                data = mei;
+                type = "application/mei+xml";
+            } else {
+                for (const Converter &converter : converters) {
+                    if (converter.fromMei && converter.extension == extension) {
+                        data = converter.fromMei(mei.toStdString(), &error);
+                    }
+                }
+            }
+            if (data.isEmpty()) {
+                respond(socket, "500 Internal Server Error", "text/plain; charset=utf-8",
+                    ("Couldn't convert " + name + ": " + error).toUtf8());
+                return;
+            }
+            const QByteArray disposition = "Content-Disposition: attachment; filename*=UTF-8''"
+                + QUrl::toPercentEncoding(base + "." + extension) + "\r\n";
+            respond(socket, "200 OK", type, data, disposition);
+            return;
+        }
+        if (method == "POST" && path == "/upload") {
+            const qsizetype at = contentType.indexOf("boundary=");
+            QStringList results;
+            if (at >= 0) {
+                QByteArray boundary = contentType.mid(at + 9).trimmed();
+                if (boundary.startsWith('"')) {
+                    boundary = boundary.mid(1, boundary.size() - 2);
+                }
+                for (const auto &[filename, contents] : parseMultipart(body, boundary)) {
+                    results << save(filename, contents);
+                }
+            }
+            respond(socket, "200 OK", "text/html; charset=utf-8",
+                page(results.isEmpty() ? QStringLiteral("No file received") : results.join(QStringLiteral(" · "))));
+            return;
+        }
+        respond(socket, "404 Not Found", "text/plain", "Not found");
+    }
+};
+
+ShareServer::ShareServer(const QString &scoresDir, const std::string &verovioResources)
+    : m_state(std::make_shared<State>())
+{
+    m_state->scoresDir = scoresDir;
+    m_state->resources = verovioResources;
+}
+
+ShareServer::~ShareServer()
+{
+    stop();
+}
+
+void ShareServer::addConverter(const Converter &converter)
+{
+    m_state->converters.push_back(converter);
+}
+
+bool ShareServer::running() const
+{
+    return m_thread != nullptr;
+}
+
+QString ShareServer::start(quint16 port)
+{
+    if (m_thread) {
+        stop();
+    }
+    m_thread = new QThread;
+    m_thread->start();
+    std::shared_ptr<State> state = m_state;
+    bool listening = false;
+    QTcpServer *server = nullptr;
+    // The server lives in the thread, so its sockets are handled there
+    QObject *context = new QObject;
+    context->moveToThread(m_thread);
+    QMetaObject::invokeMethod(context, [&] {
+        server = new QTcpServer;
+        listening = server->listen(QHostAddress::AnyIPv4, port);
+        QObject::connect(server, &QTcpServer::newConnection, server, [server, state] {
+            while (QTcpSocket *socket = server->nextPendingConnection()) {
+                auto buffer = std::make_shared<QByteArray>();
+                QObject::connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+                QObject::connect(socket, &QTcpSocket::readyRead, socket, [socket, buffer, state] {
+                    *buffer += socket->readAll();
+                    const qsizetype headersEnd = buffer->indexOf("\r\n\r\n");
+                    if (headersEnd < 0) {
+                        if (buffer->size() > 64 * 1024) {
+                            socket->abort();
+                        }
+                        return;
+                    }
+                    const QList<QByteArray> lines = buffer->left(headersEnd).split('\n');
+                    const QList<QByteArray> request = lines.value(0).trimmed().split(' ');
+                    qint64 length = 0;
+                    QByteArray contentType;
+                    for (const QByteArray &line : lines.mid(1)) {
+                        const qsizetype colon = line.indexOf(':');
+                        const QByteArray name = line.left(colon).trimmed().toLower();
+                        if (name == "content-length") {
+                            length = line.mid(colon + 1).trimmed().toLongLong();
+                        } else if (name == "content-type") {
+                            contentType = line.mid(colon + 1).trimmed();
+                        }
+                    }
+                    if (length > MAX_UPLOAD) {
+                        state->respond(socket, "413 Payload Too Large", "text/plain", "Too large");
+                        return;
+                    }
+                    if (buffer->size() - headersEnd - 4 < length) {
+                        return; // the rest of the body is coming
+                    }
+                    const QString path = QUrl::fromPercentEncoding(request.value(1).split('?').value(0));
+                    state->handle(socket, request.value(0), path, contentType, buffer->mid(headersEnd + 4, length));
+                    buffer->clear();
+                });
+            }
+        });
+    }, Qt::BlockingQueuedConnection);
+    context->deleteLater();
+    m_server = server;
+    if (!listening) {
+        stop();
+        return {};
+    }
+    // The tablet's address on the network
+    for (const QHostAddress &address : QNetworkInterface::allAddresses()) {
+        if (address.protocol() == QAbstractSocket::IPv4Protocol && !address.isLoopback()) {
+            return QStringLiteral("http://%1:%2").arg(address.toString()).arg(port);
+        }
+    }
+    return QStringLiteral("http://localhost:%1").arg(port);
+}
+
+void ShareServer::stop()
+{
+    if (!m_thread) {
+        return;
+    }
+    if (m_server) {
+        QTcpServer *server = m_server;
+        QObject *context = new QObject;
+        context->moveToThread(m_thread);
+        QMetaObject::invokeMethod(context, [server, context] {
+            server->close();
+            delete server;
+            delete context;
+        }, Qt::BlockingQueuedConnection);
+        m_server = nullptr;
+    }
+    m_thread->quit();
+    m_thread->wait();
+    delete m_thread;
+    m_thread = nullptr;
+}

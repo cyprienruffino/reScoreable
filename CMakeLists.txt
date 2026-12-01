@@ -20,15 +20,16 @@ if(RM_TABLET)
     endif()
     string(REPLACE "-static-libstdc++" "" CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS}")
     add_link_options(-Wl,--allow-shlib-undefined)
-    foreach(module Core Gui Svg)
+    foreach(module Core Gui Svg Network)
         add_library(Qt6::${module} SHARED IMPORTED)
         set_target_properties(Qt6::${module} PROPERTIES IMPORTED_LOCATION ${SYSROOT}/libQt6${module}.so.6)
     endforeach()
     set_target_properties(Qt6::Core PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "$ENV{QT_HEADERS};$ENV{QT_HEADERS}/QtCore")
     set_target_properties(Qt6::Gui PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "$ENV{QT_HEADERS}/QtGui" INTERFACE_LINK_LIBRARIES Qt6::Core)
+    set_target_properties(Qt6::Network PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "$ENV{QT_HEADERS}/QtNetwork" INTERFACE_LINK_LIBRARIES Qt6::Core)
     set_target_properties(Qt6::Svg PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "$ENV{QT_SVG_HEADERS};$ENV{QT_SVG_HEADERS}/QtSvg" INTERFACE_LINK_LIBRARIES Qt6::Gui)
 else()
-    find_package(Qt6 REQUIRED COMPONENTS Core Gui Svg)
+    find_package(Qt6 REQUIRED COMPONENTS Core Gui Svg Network)
 endif()
 
 # Verovio, as a static library
@@ -48,9 +49,9 @@ target_compile_definitions(verovio PUBLIC
 target_compile_options(verovio PRIVATE -w)
 
 # The backend, started by AppLoad as backend/entry
-add_executable(entry backend/main.cpp backend/engraver.cpp backend/score.cpp)
+add_executable(entry backend/main.cpp backend/engraver.cpp backend/score.cpp backend/share.cpp)
 target_include_directories(entry PRIVATE backend)
-target_link_libraries(entry PRIVATE verovio Qt6::Gui Qt6::Svg)
+target_link_libraries(entry PRIVATE verovio Qt6::Gui Qt6::Svg Qt6::Network)
 
 # The frontend, packed into resources.rcc
 if(NOT RCC_EXECUTABLE AND DEFINED ENV{RCC_EXECUTABLE})

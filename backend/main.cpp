@@ -11,6 +11,7 @@
 #include "appload.h"
 #include "engraver.h"
 #include "score.h"
+#include "share.h"
 
 #include <QDateTime>
 #include <QElapsedTimer>
@@ -32,6 +33,7 @@ constexpr int MSG_STATE = 101;  // the editor's state, after each command
 constexpr int MSG_FILES = 102;  // {files: [{path, title, modified}]}
 constexpr int MSG_EXPORTED = 103; // {path}
 constexpr int MSG_ERROR = 104;  // {message}
+constexpr int MSG_SHARING = 105; // {on, url}: sharing over Wi-Fi
 
 namespace {
 
@@ -86,6 +88,7 @@ public:
     Editor(appload::Connection &appload)
         : m_appload(appload)
         , m_engraver("backend/verovio")
+        , m_share(scoresDir(), "backend/verovio")
     {
         QDir().mkpath(outputDir);
     }
@@ -122,6 +125,18 @@ public:
             edited = false;
         } else if (action == "files") {
             sendFiles();
+            return;
+        } else if (action == "share") {
+            QString url;
+            if (command.value("on").toBool()) {
+                url = m_share.start();
+                if (url.isEmpty()) {
+                    sendError(QStringLiteral("Couldn't share over Wi-Fi: port 8080 is in use"));
+                }
+            } else {
+                m_share.stop();
+            }
+            m_appload.send(MSG_SHARING, json({ { "on", m_share.running() }, { "url", url } }));
             return;
         } else if (action == "open") {
             const QString path = command.value("path").toString();
@@ -373,6 +388,7 @@ private:
     appload::Connection &m_appload;
     Score m_score;
     Engraver m_engraver;
+    ShareServer m_share;
     QString m_path;
     std::string m_selected;
     int m_page = 1;
