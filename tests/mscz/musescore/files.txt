@@ -1,6 +1,6 @@
 # MuseScore files that must convert to MEI: <file> [<MEI it must match>]
 # *.ms47.mscz: tests/mscz/*.mei converted, then re-saved by MuseScore 4.7.4
-sample.ms47.mscz samples/sample.mei
+sample.ms47.mscz samples/Ode to Joy.mei
 ties-slurs.ms47.mscz tests/mscz/ties-slurs.mei
 tuplets-lyrics.ms47.mscz tests/mscz/tuplets-lyrics.mei
 harmony-dynamics.ms47.mscz tests/mscz/harmony-dynamics.mei

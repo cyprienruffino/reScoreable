@@ -47,12 +47,17 @@ target_compile_definitions(verovio PUBLIC
     NO_HUMDRUM_SUPPORT NO_DARMS_SUPPORT NO_PAE_SUPPORT NO_GABC_SUPPORT NO_RUNTIME
     RESOURCE_DIR="verovio")
 target_compile_options(verovio PRIVATE -w)
+if(NOT RM_TABLET)
+    enable_testing()
+    # mscz-convert and the converter's tests, on a PC
+    set(MSCZ_BUILD_TOOLS ON)
+endif()
 add_subdirectory(backend/mscz) # MuseScore import/export, the `mscz` library
 
 # The backend, started by AppLoad as backend/entry
 add_executable(entry backend/main.cpp backend/engraver.cpp backend/score.cpp backend/share.cpp)
 target_include_directories(entry PRIVATE backend)
-target_link_libraries(entry PRIVATE verovio Qt6::Gui Qt6::Svg Qt6::Network)
+target_link_libraries(entry PRIVATE verovio mscz Qt6::Gui Qt6::Svg Qt6::Network)
 
 # The frontend, packed into resources.rcc
 if(NOT RCC_EXECUTABLE AND DEFINED ENV{RCC_EXECUTABLE})

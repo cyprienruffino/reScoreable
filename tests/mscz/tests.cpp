@@ -303,7 +303,7 @@ int main(int argc, char **argv)
     std::string outDir = argc > 2 ? argv[2] : "";
     zipTests();
     apiTests();
-    for (const char *f : {"samples/sample.mei", "spike/piano-100.mei", "spike/melody-64.mei", "tests/mscz/ties-slurs.mei",
+    for (const char *f : {"samples/Ode to Joy.mei", "spike/piano-100.mei", "spike/melody-64.mei", "tests/mscz/ties-slurs.mei",
                           "tests/mscz/tuplets-lyrics.mei", "tests/mscz/harmony-dynamics.mei", "tests/mscz/instruments-voices.mei"})
         roundTrip(root, f, outDir);
     museScoreFiles(root);

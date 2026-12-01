@@ -12,6 +12,7 @@
 #include "engraver.h"
 #include "score.h"
 #include "share.h"
+#include "mscz/mscz.h"
 
 #include <QDateTime>
 #include <QElapsedTimer>
@@ -91,6 +92,31 @@ public:
         , m_share(scoresDir(), "backend/verovio")
     {
         QDir().mkpath(outputDir);
+        // MuseScore files, in the Wi-Fi page
+        m_share.addConverter({ QStringLiteral("mscz"), QStringLiteral("MuseScore"),
+            [](const std::string &mei, QString *error) {
+                std::string message;
+                const std::string mscx = mscz::meiToMscx(mei, &message);
+                std::string zip;
+                if (mscx.empty() || !mscz::writeMsczBytes(&zip, "score.mscx", mscx, &message)) {
+                    *error = QString::fromStdString(message);
+                    return QByteArray();
+                }
+                return QByteArray::fromStdString(zip);
+            },
+            [](const QByteArray &file, QString *error) {
+                std::string message;
+                std::string mscx;
+                if (!mscz::readMsczBytes(file.toStdString(), &mscx, &message)) {
+                    // A plain .mscx
+                    mscx = file.toStdString();
+                }
+                std::string mei = mscz::mscxToMei(mscx, &message);
+                if (mei.empty()) {
+                    *error = QString::fromStdString(message);
+                }
+                return mei;
+            } });
     }
 
     void handle(const QJsonObject &command)
@@ -416,6 +442,10 @@ int main(int argc, char *argv[])
         return 1;
     }
     Editor editor(appload);
+    // For testing on a PC: share from the start
+    if (qEnvironmentVariableIsSet("SCORE_SHARE")) {
+        editor.handle(QJsonObject { { "action", "share" }, { "on", true } });
+    }
 
     appload::Message message;
     while (appload.receive(&message)) {

@@ -88,11 +88,11 @@ staves. Layout (breaks, spacing, stem directions, positions) is not kept.
 nix develop
 cmake -S backend/mscz -B build-mscz -G Ninja && cmake --build build-mscz
 build-mscz/mscz-tests .                  # or: ctest --test-dir build-mscz
-build-mscz/mscz-convert samples/sample.mei /tmp/ode.mscz
+build-mscz/mscz-convert samples/Ode to Joy.mei /tmp/ode.mscz
 build-mscz/mscz-convert /tmp/ode.mscz /tmp/ode.mei
 ```
 
-`mscz-tests` converts `samples/sample.mei`, `spike/*.mei` and `tests/mscz/*.mei`
+`mscz-tests` converts `samples/Ode to Joy.mei`, `spike/*.mei` and `tests/mscz/*.mei`
 (ties across barlines and in chords, slurs, grace notes, triplets and quintuplets, lyrics
 in two verses, chord symbols, dynamics, tempo, fermatas, articulations,
 repeats, a 6/8 and a 3/4 pickup, rests and measure rests, two voices, treble
