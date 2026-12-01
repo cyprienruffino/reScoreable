@@ -18,6 +18,8 @@ A music score editor for the reMarkable Paper Pro Move, as an
   and transposing the whole score.
 - **Any clef**: treble, bass, piano (grand staff), treble 8vb, alto, tenor.
 - Unlimited undo and redo; tap the title to change it and the composer.
+- **Read** shows the page on the whole screen; tap its right or left part
+  to turn pages.
 - **Files**: scores are [MEI](https://music-encoding.org) files, saved after
   every edit in `~/.local/share/score/scores`. **PDF** exports the score on
   A4 into My files. **Share over Wi-Fi** (in the score list) serves a page

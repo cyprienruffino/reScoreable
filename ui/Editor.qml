@@ -27,6 +27,9 @@ Rectangle {
     property int dots: 0
     property bool chordMode: false
     property int voice: 1
+    // Reading: the page fills the screen, taps turn pages
+    property bool reading: false
+    onReadingChanged: Qt.callLater(() => command("size", { width: Math.round(pageArea.width), height: Math.round(pageArea.height) }))
     // Palette durations change the selection only after selecting with a
     // finger, so they don't change what the pen just wrote
     property bool selectedByFinger: false
@@ -115,7 +118,15 @@ Rectangle {
         return best
     }
 
+    function readingTap(x) {
+        command("page", { page: (state.page || 1) + (x < pageArea.width / 3 ? -1 : 1) })
+    }
+
     function penTap(x, y) {
+        if (reading) {
+            readingTap(x)
+            return
+        }
         const target = staffAt(x, y)
         if (!target) {
             return
@@ -133,6 +144,10 @@ Rectangle {
     }
 
     function fingerTap(x, y) {
+        if (reading) {
+            readingTap(x)
+            return
+        }
         if (x < pageArea.width * 0.12) {
             command("page", { page: (state.page || 1) - 1 })
             return
@@ -186,7 +201,8 @@ Rectangle {
     Rectangle {
         id: topBar
         anchors { top: parent.top; left: parent.left; right: parent.right }
-        height: 96
+        height: editor.reading ? 0 : 96
+        visible: !editor.reading
         Row {
             anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
             spacing: 8
@@ -205,17 +221,18 @@ Rectangle {
             id: pageControls
             anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
             spacing: 8
-            PaletteButton { width: 64; height: 76; text: "‹"; enabled: (editor.state.page || 1) > 1; onClicked: editor.command("page", { page: editor.state.page - 1 }) }
+            PaletteButton { width: 56; height: 76; text: "‹"; enabled: (editor.state.page || 1) > 1; onClicked: editor.command("page", { page: editor.state.page - 1 }) }
             Text {
-                width: 86; height: 76
+                width: 70; height: 76
                 horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                 text: (editor.state.page || 1) + "/" + (editor.state.pages || 1)
                 font.pixelSize: 28
             }
-            PaletteButton { width: 64; height: 76; text: "›"; enabled: (editor.state.page || 1) < (editor.state.pages || 1); onClicked: editor.command("page", { page: editor.state.page + 1 }) }
-            PaletteButton { width: 76; height: 76; icon: "undo"; enabled: !!editor.state.canUndo; onClicked: editor.command("undo", {}) }
-            PaletteButton { width: 76; height: 76; icon: "redo"; enabled: !!editor.state.canRedo; onClicked: editor.command("redo", {}) }
-            Chip { width: 100; text: "PDF"; onClicked: editor.exportPdf() }
+            PaletteButton { width: 56; height: 76; text: "›"; enabled: (editor.state.page || 1) < (editor.state.pages || 1); onClicked: editor.command("page", { page: editor.state.page + 1 }) }
+            PaletteButton { width: 70; height: 76; icon: "undo"; enabled: !!editor.state.canUndo; onClicked: editor.command("undo", {}) }
+            PaletteButton { width: 70; height: 76; icon: "redo"; enabled: !!editor.state.canRedo; onClicked: editor.command("redo", {}) }
+            Chip { width: 96; text: "Read"; onClicked: editor.reading = true }
+            Chip { width: 84; text: "PDF"; onClicked: editor.exportPdf() }
         }
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 3; color: "black" }
     }
@@ -236,7 +253,7 @@ Rectangle {
         // The selection
         Rectangle {
             readonly property var element: editor.elementById(editor.state.selected || "")
-            visible: element !== null
+            visible: element !== null && !editor.reading
             x: element ? element.x - 8 : 0
             y: element ? element.y - 8 : 0
             width: element ? element.w + 16 : 0
@@ -261,7 +278,8 @@ Rectangle {
     Rectangle {
         id: statusBar
         anchors { left: parent.left; right: parent.right; bottom: palette.top }
-        height: 56
+        height: editor.reading ? 0 : 56
+        visible: !editor.reading
         Rectangle { anchors.top: parent.top; width: parent.width; height: 3; color: "black" }
         Text {
             anchors { left: parent.left; leftMargin: 16; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
@@ -269,6 +287,16 @@ Rectangle {
             elide: Text.ElideRight
             font.pixelSize: 26
         }
+    }
+
+    // Back to editing
+    Chip {
+        anchors { right: parent.right; top: parent.top; margins: 8 }
+        visible: editor.reading
+        width: 120
+        height: 56
+        text: "Edit"
+        onClicked: editor.reading = false
     }
 
     MorePanel {
@@ -282,6 +310,7 @@ Rectangle {
         onCommand: (action, args) => editor.command(action, Object.assign({ id: editor.state.selected }, args || {}))
         onChordSymbol: { visible = false; chords.visible = true }
         onLyrics: { visible = false; lyricsPanel.open() }
+        onRead: { visible = false; editor.reading = true }
         onText: (kind, label, current) => { visible = false; textPanel.open(kind, label, current) }
     }
 
@@ -320,8 +349,10 @@ Rectangle {
     // The palette
     Column {
         id: palette
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 12 }
-        spacing: 10
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: editor.reading ? 0 : 12 }
+        spacing: 8
+        visible: !editor.reading
+        height: editor.reading ? 0 : implicitHeight
 
         Row {
             anchors.horizontalCenter: parent.horizontalCenter

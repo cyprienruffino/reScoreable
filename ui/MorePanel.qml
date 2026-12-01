@@ -15,6 +15,7 @@ Rectangle {
     signal command(string action, var args)
     signal chordSymbol()
     signal lyrics()
+    signal read()
     signal text(string kind, string label, string current)
 
     readonly property bool hasEvent: ["note", "chord", "rest", "mRest"].indexOf(selection.kind) >= 0
