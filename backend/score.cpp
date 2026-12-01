@@ -49,15 +49,15 @@ struct ClefSpec {
     const char *shape;
     int line;
     int displacement; // octaves down
-    int topLine;      // diatonic step of the top line: octave * 7 + letter
 };
 
 const ClefSpec CLEFS[] = {
-    { "treble", "G", 2, 0, 5 * 7 + 3 },    // F5
-    { "bass", "F", 4, 0, 3 * 7 + 5 },      // A3
-    { "treble8vb", "G", 2, 1, 4 * 7 + 3 }, // F4: the treble clef an octave down
-    { "alto", "C", 3, 0, 4 * 7 + 4 },      // G4
-    { "tenor", "C", 4, 0, 4 * 7 + 2 },     // E4
+    { "treble", "G", 2, 0 },
+    { "bass", "F", 4, 0 },
+    { "treble8vb", "G", 2, 1 }, // the treble clef an octave down, as for guitar
+    { "bass8vb", "F", 4, 1 },   // the bass clef an octave down, as for bass guitar
+    { "alto", "C", 3, 0 },
+    { "tenor", "C", 4, 0 },
 };
 
 const ClefSpec &clefSpec(const std::string &name)
@@ -831,7 +831,7 @@ std::string Score::clefOf(pugi::xml_node staff) const
     const bool down = std::string_view(staffDef.attribute("clef.dis.place").value()) == "below"
         || std::string_view(staffDef.child("clef").attribute("dis.place").value()) == "below";
     if (shape == "F") {
-        return "bass";
+        return down ? "bass8vb" : "bass";
     }
     if (shape == "C") {
         return line == 4 ? "tenor" : "alto";
@@ -839,9 +839,37 @@ std::string Score::clefOf(pugi::xml_node staff) const
     return down ? "treble8vb" : "treble";
 }
 
+// From the staff's clef: its shape, line and octave shift (a small 8 or 15
+// above or below it)
 int Score::topLineStep(pugi::xml_node staff) const
 {
-    return clefSpec(clefOf(staff)).topLine;
+    const std::string n = staff.attribute("n").value();
+    pugi::xml_node staffDef = ancestor(staff, "score").find_node([&](pugi::xml_node node) {
+        return std::strcmp(node.name(), "staffDef") == 0 && n == node.attribute("n").value();
+    });
+    std::string shape = staffDef.attribute("clef.shape").value();
+    int line = staffDef.attribute("clef.line").as_int(0);
+    int dis = staffDef.attribute("clef.dis").as_int(0);
+    std::string place = staffDef.attribute("clef.dis.place").value();
+    if (pugi::xml_node clef = staffDef.child("clef")) {
+        shape = clef.attribute("shape").value();
+        line = clef.attribute("line").as_int(0);
+        dis = clef.attribute("dis").as_int(0);
+        place = clef.attribute("dis.place").value();
+    }
+    // The pitch on the clef's line: G4, F3 or C4 (octave * 7 + letter)
+    int clefStep = 4 * 7 + 4;
+    if (shape == "F") {
+        clefStep = 3 * 7 + 3;
+        line = line ? line : 4;
+    } else if (shape == "C") {
+        clefStep = 4 * 7 + 0;
+        line = line ? line : 3;
+    } else {
+        line = line ? line : 2;
+    }
+    const int shift = dis == 8 ? 7 : dis == 15 ? 14 : dis == 22 ? 21 : 0;
+    return clefStep + (5 - line) * 2 + (place == "above" ? shift : -shift);
 }
 
 int Score::keyFifths() const

@@ -33,6 +33,7 @@ Rectangle {
         { id: "bass", label: "Bass" },
         { id: "piano", label: "Piano" },
         { id: "treble8vb", label: "Treble 8vb" },
+        { id: "bass8vb", label: "Bass 8vb" },
         { id: "alto", label: "Alto" },
         { id: "tenor", label: "Tenor" }
     ]

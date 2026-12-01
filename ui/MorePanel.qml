@@ -92,7 +92,7 @@ Rectangle {
             width: parent.width
             spacing: 8
             Repeater {
-                model: [["treble", "Treble"], ["bass", "Bass"], ["treble8vb", "Treble 8vb"], ["alto", "Alto"], ["tenor", "Tenor"]]
+                model: [["treble", "Treble"], ["bass", "Bass"], ["treble8vb", "Treble 8vb"], ["bass8vb", "Bass 8vb"], ["alto", "Alto"], ["tenor", "Tenor"]]
                 delegate: Chip {
                     text: modelData[1]
                     enabled: panel.hasEvent

@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <regex>
 #include <string>
+#include <utility>
 
 static int failures = 0;
 
@@ -276,7 +277,18 @@ int main()
     }
 
     // Other clefs and meters
-    for (const char *clef : { "bass", "treble8vb", "alto", "tenor" }) {
+    // The pen's pitch follows the clef, and its octave shift: the bottom line
+    for (const auto &[clef, pitch] : { std::pair { "treble", R"(pname="e" oct="4")" }, std::pair { "bass", R"(pname="g" oct="2")" },
+             std::pair { "treble8vb", R"(pname="e" oct="3")" }, std::pair { "bass8vb", R"(pname="g" oct="1")" },
+             std::pair { "alto", R"(pname="f" oct="3")" }, std::pair { "tenor", R"(pname="d" oct="3")" } }) {
+        Score other;
+        NewScoreOptions o;
+        o.instrument = clef;
+        other.create(o);
+        other.setNote(other.firstEvent(), 8, 4, 0);
+        check(count(other.mei(), pitch) == 1, (std::string("the bottom line in ") + clef).c_str(), other.mei());
+    }
+    for (const char *clef : { "bass", "treble8vb", "bass8vb", "alto", "tenor" }) {
         Score other;
         NewScoreOptions o;
         o.instrument = clef;
