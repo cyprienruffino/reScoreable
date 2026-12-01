@@ -40,6 +40,9 @@ public:
     // A note's position is a diatonic step from the top line of its staff,
     // counted downwards (0 the top line, 1 the space below it…).
     std::string setNote(const std::string &eventId, int stepsFromTopLine, int duration, int dots);
+    // The first event of a voice (layer) in the measure and staff holding
+    // eventId; voice 2 is created on demand, as an invisible measure-long space
+    std::string voiceEvent(const std::string &eventId, int voice);
     std::string addToChord(const std::string &noteId, int stepsFromTopLine);
     std::string setDuration(const std::string &eventId, int duration, int dots);
     std::string makeRest(const std::string &eventId);

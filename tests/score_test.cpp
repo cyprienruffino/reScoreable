@@ -145,6 +145,19 @@ int main()
         check(count(t.mei(), "<tuplet") == 0 && count(t.mei(), "<harm") == 0, "the triplet goes back to a rest, with its chord symbol", t.mei());
     }
 
+    // A second voice
+    {
+        Score v;
+        v.create({});
+        const std::string first = v.setNote(v.firstEvent(), 2, 2, 0);
+        const std::string space = v.voiceEvent(first, 2);
+        check(count(v.mei(), R"(<layer [^>]*n="2")") == 1 && count(v.mei(), "<mSpace") == 1, "voice 2 starts as a measure-long space", v.mei());
+        const std::string low = v.setNote(space, 6, 2, 0);
+        check(!low.empty() && count(v.mei(), R"(<rest [^>]*dur="2")") == 2, "a half in voice 2 leaves a half rest, as voice 1 does", v.mei());
+        check(v.voiceEvent(first, 2) == low, "voice 2 is reused once it exists");
+        check(engraves(v.mei()), "two voices engrave");
+    }
+
     // Rests follow the beats: a 16th on beat 1 leaves a 16th rest, an eighth
     // rest, then a half and a quarter... in 4/4: 16th, 8th, quarter, half
     {

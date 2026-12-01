@@ -720,6 +720,30 @@ std::string Score::setNote(const std::string &eventId, int stepsFromTopLine, int
     return note.attribute("xml:id").value();
 }
 
+std::string Score::voiceEvent(const std::string &eventId, int voice)
+{
+    pugi::xml_node staff = ancestor(byId(eventId), "staff");
+    if (!staff || voice < 1 || voice > 4) {
+        return "";
+    }
+    pugi::xml_node layer;
+    for (pugi::xml_node l : staff.children("layer")) {
+        if (l.attribute("n").as_int(1) == voice) {
+            layer = l;
+        }
+    }
+    if (!layer) {
+        snapshot();
+        layer = staff.append_child("layer");
+        layer.append_attribute("xml:id") = newId().c_str();
+        layer.append_attribute("n") = voice;
+        pugi::xml_node space = layer.append_child("mSpace");
+        space.append_attribute("xml:id") = newId().c_str();
+    }
+    const std::vector<Event> list = events(layer, true);
+    return list.empty() ? "" : list.front().node.attribute("xml:id").value();
+}
+
 std::string Score::addToChord(const std::string &noteId, int stepsFromTopLine)
 {
     pugi::xml_node note = byId(noteId);

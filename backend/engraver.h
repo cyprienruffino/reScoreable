@@ -20,6 +20,7 @@ struct PageElement {
     std::string kind; // Verovio's class: note, rest, chord, measure…
     std::string measure; // the ids of the measure and staff it's in
     std::string staff;
+    int layer = 1;    // the voice
     QRectF rect;      // in image pixels
 };
 

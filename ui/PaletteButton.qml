@@ -9,7 +9,7 @@ Rectangle {
     property bool checked: false
     signal clicked()
 
-    width: 94
+    width: 86
     height: 94
     radius: 8
     border.width: 3

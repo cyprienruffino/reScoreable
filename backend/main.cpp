@@ -151,7 +151,14 @@ public:
             }
             edited = false;
         } else if (action == "note") {
-            selected = m_score.setNote(id, steps, duration, dots);
+            // In another voice than the event's, the voice's first event in
+            // that measure (made on demand)
+            std::string target = id;
+            const int voice = command.value("voice").toInt(0);
+            if (voice > 0 && command.value("layer").toInt(1) != voice) {
+                target = m_score.voiceEvent(id, voice);
+            }
+            selected = m_score.setNote(target, steps, duration, dots);
         } else if (action == "chordNote") {
             selected = m_score.addToChord(id, steps);
         } else if (action == "duration") {
@@ -269,7 +276,7 @@ private:
             elementList.append(QJsonObject { { "id", QString::fromStdString(element.id) },
                 { "kind", QString::fromStdString(element.kind) },
                 { "measure", QString::fromStdString(element.measure) },
-                { "staff", QString::fromStdString(element.staff) },
+                { "staff", QString::fromStdString(element.staff) }, { "layer", element.layer },
                 { "x", element.rect.x() }, { "y", element.rect.y() },
                 { "w", element.rect.width() }, { "h", element.rect.height() } });
         }

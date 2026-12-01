@@ -16,7 +16,7 @@ namespace {
 
 // Element classes reported to the frontend
 const std::set<std::string> elementKinds = { "note", "rest", "mRest", "chord", "measure", "clef", "keySig",
-    "meterSig", "dir", "dynam", "harm", "verse", "syl", "tie", "slur" };
+    "meterSig", "dir", "dynam", "harm", "verse", "syl", "tie", "slur", "space", "mSpace", "tuplet" };
 
 // The first value of an attribute among a node and its descendants
 std::string findAttribute(pugi::xml_node node, const char *name)
@@ -132,7 +132,7 @@ void Engraver::applyOptions(int width, int height, int scale)
         "footer": "none",
         "svgViewBox": true,
         "svgRemoveXlink": true,
-        "svgAdditionalAttribute": ["staff@n"]
+        "svgAdditionalAttribute": ["staff@n", "layer@n"]
     })");
 }
 
@@ -191,7 +191,7 @@ QImage Engraver::renderPage(int page, std::vector<PageElement> *elements, std::v
         pugi::xml_document document;
         document.load_buffer(svg.data(), svg.size());
         // Walks the page's groups, knowing the measure and staff each is in
-        auto walk = [&](auto &self, pugi::xml_node node, std::string measure, std::string staff) -> void {
+        auto walk = [&](auto &self, pugi::xml_node node, std::string measure, std::string staff, int layer) -> void {
             for (pugi::xml_node child : node.children("g")) {
                 const std::string id = child.attribute("id").value();
                 std::string kind = child.attribute("class").value();
@@ -199,6 +199,8 @@ QImage Engraver::renderPage(int page, std::vector<PageElement> *elements, std::v
                 const QString qid = QString::fromStdString(id);
                 if (kind == "measure") {
                     measure = id;
+                } else if (kind == "layer") {
+                    layer = child.attribute("data-n").as_int(1);
                 } else if (kind == "staff") {
                     staff = id;
                     if (staves) {
@@ -222,12 +224,12 @@ QImage Engraver::renderPage(int page, std::vector<PageElement> *elements, std::v
                 }
                 if (elements && elementKinds.contains(kind)) {
                     const QRectF bounds = renderer.transformForElement(qid).mapRect(renderer.boundsOnElement(qid));
-                    elements->push_back({ id, kind, measure, staff, toImage(bounds) });
+                    elements->push_back({ id, kind, measure, staff, layer, toImage(bounds) });
                 }
-                self(self, child, measure, staff);
+                self(self, child, measure, staff, layer);
             }
         };
-        walk(walk, document.child("svg"), "", "");
+        walk(walk, document.child("svg"), "", "", 1);
     }
     return image;
 }

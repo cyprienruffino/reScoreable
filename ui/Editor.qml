@@ -24,6 +24,7 @@ Rectangle {
     property int duration: 4
     property int dots: 0
     property bool chordMode: false
+    property int voice: 1
     // Palette durations change the selection only after selecting with a
     // finger, so they don't change what the pen just wrote
     property bool selectedByFinger: false
@@ -94,12 +95,13 @@ Rectangle {
         return { staff: best, steps: Math.round((y - best.lines[0]) / (gap / 2)) }
     }
 
-    // The note, chord or rest of a staff nearest to x
-    function eventNear(staff, x) {
+    // The note, chord or rest of a staff nearest to x, in a voice
+    function eventNear(staff, x, voice) {
         let best = null
         let bestDistance = Infinity
         for (const element of layout.elements || []) {
-            if (element.staff !== staff.id || ["note", "chord", "rest", "mRest"].indexOf(element.kind) < 0) {
+            if (element.staff !== staff.id || ["note", "chord", "rest", "mRest", "space", "mSpace"].indexOf(element.kind) < 0
+                    || (element.layer || 1) !== voice) {
                 continue
             }
             const distance = Math.abs(element.x + element.w / 2 - x)
@@ -121,9 +123,10 @@ Rectangle {
             command("chordNote", { id: state.selected, steps: target.steps })
             return
         }
-        const event = eventNear(target.staff, x)
+        // In voice 2, a measure without it starts it from its voice 1
+        const event = eventNear(target.staff, x, voice) || eventNear(target.staff, x, 1)
         if (event) {
-            command("note", { id: event.id, steps: target.steps, dur: duration, dots: dots })
+            command("note", { id: event.id, steps: target.steps, dur: duration, dots: dots, voice: voice, layer: event.layer || 1 })
         }
     }
 
@@ -298,7 +301,7 @@ Rectangle {
 
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 10
+            spacing: 8
             PaletteButton { icon: "whole"; checked: editor.duration === 1; onClicked: editor.chooseDuration(1) }
             PaletteButton { icon: "half"; checked: editor.duration === 2; onClicked: editor.chooseDuration(2) }
             PaletteButton { icon: "quarter"; checked: editor.duration === 4; onClicked: editor.chooseDuration(4) }
@@ -311,12 +314,13 @@ Rectangle {
         }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 10
+            spacing: 8
             PaletteButton { icon: "sharp"; enabled: editor.hasNote; checked: editor.selection.accid === "s"; onClicked: editor.accidental("s") }
             PaletteButton { icon: "flat"; enabled: editor.hasNote; checked: editor.selection.accid === "f"; onClicked: editor.accidental("f") }
             PaletteButton { icon: "natural"; enabled: editor.hasNote; checked: editor.selection.accid === "n"; onClicked: editor.accidental("n") }
             PaletteButton { text: "tie"; enabled: editor.hasNote; checked: !!editor.selection.tie; onClicked: editor.command("tie", { id: editor.state.selected }) }
             PaletteButton { text: "+♪"; checked: editor.chordMode; onClicked: editor.chordMode = !editor.chordMode }
+            PaletteButton { text: "V" + editor.voice; checked: editor.voice === 2; onClicked: editor.voice = editor.voice === 1 ? 2 : 1 }
             PaletteButton { text: "▲"; enabled: editor.hasNote; onClicked: editor.command("transpose", { id: editor.state.selected, steps: 1 }) }
             PaletteButton { text: "▼"; enabled: editor.hasNote; onClicked: editor.command("transpose", { id: editor.state.selected, steps: -1 }) }
             PaletteButton { text: "◀"; onClicked: editor.command("move", { id: editor.state.selected, direction: -1 }) }
