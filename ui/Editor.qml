@@ -4,7 +4,8 @@
 // duration at that pitch, in place of the nearest note or rest; its eraser
 // end turns what it touches into a rest (the backend knows which end is
 // down, from the digitizer). Fingers
-// select (tap a note) and turn pages (tap the page's left or right edge).
+// select (tap a note) and turn pages (swipe, or tap the page's left or right
+// edge).
 // Palette buttons act on the selected note, or set the duration to write.
 import QtQuick
 
@@ -271,6 +272,27 @@ Rectangle {
         TapHandler {
             acceptedDevices: PointerDevice.TouchScreen
             onTapped: point => editor.fingerTap(point.position.x, point.position.y)
+        }
+        // Swiping a finger left or right turns the page. A passive handler:
+        // it only watches where the finger lands and lifts, so taps still work
+        PointHandler {
+            id: swipe
+            acceptedDevices: PointerDevice.TouchScreen
+            property real dx: 0
+            property real dy: 0
+            onTranslationChanged: {
+                dx = translation.x
+                dy = translation.y
+            }
+            onActiveChanged: {
+                if (!active) {
+                    if (Math.abs(dx) > 120 && Math.abs(dx) > 2 * Math.abs(dy)) {
+                        editor.command("page", { page: (editor.state.page || 1) + (dx < 0 ? 1 : -1) })
+                    }
+                }
+                dx = 0
+                dy = 0
+            }
         }
     }
 

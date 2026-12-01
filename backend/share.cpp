@@ -121,8 +121,9 @@ struct ShareServer::State {
         return html.toUtf8();
     }
 
-    // Saves an uploaded file as an MEI score; returns what happened
-    QString save(const QString &filename, const QByteArray &contents)
+    // Saves an uploaded file as an MEI score; returns what happened, and
+    // where it went in savedPath (empty on failure)
+    QString save(const QString &filename, const QByteArray &contents, QString *savedPath = nullptr)
     {
         const QFileInfo info(filename);
         const QString extension = info.suffix().toLower();
@@ -147,7 +148,8 @@ struct ShareServer::State {
         } else {
             bool handled = false;
             for (const Converter &converter : converters) {
-                if (converter.toMei && converter.extension == extension) {
+                // A .mscz converter takes plain .mscx too
+                if (converter.toMei && (converter.extension == extension || (extension == "mscx" && converter.extension == "mscz"))) {
                     mei = converter.toMei(contents, &error);
                     handled = true;
                 }
@@ -163,6 +165,9 @@ struct ShareServer::State {
         QFile file(uniquePath(scoresDir, base, "mei"));
         if (!file.open(QIODevice::WriteOnly) || file.write(QByteArray::fromStdString(mei)) < 0) {
             return filename + ": couldn't save it";
+        }
+        if (savedPath) {
+            *savedPath = file.fileName();
         }
         return filename + ": added as " + QFileInfo(file.fileName()).completeBaseName();
     }
@@ -251,6 +256,29 @@ ShareServer::~ShareServer()
 void ShareServer::addConverter(const Converter &converter)
 {
     m_state->converters.push_back(converter);
+}
+
+QString ShareServer::importFile(const QString &path, QString *savedPath)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return QFileInfo(path).fileName() + ": couldn't read it";
+    }
+    return m_state->save(QFileInfo(path).fileName(), file.readAll(), savedPath);
+}
+
+QStringList ShareServer::importableExtensions() const
+{
+    QStringList extensions { "mei", "musicxml", "xml", "mxl" };
+    for (const Converter &converter : m_state->converters) {
+        if (converter.toMei) {
+            extensions << converter.extension;
+            if (converter.extension == "mscz") {
+                extensions << "mscx";
+            }
+        }
+    }
+    return extensions;
 }
 
 bool ShareServer::running() const

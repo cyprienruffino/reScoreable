@@ -17,6 +17,7 @@ Rectangle {
     readonly property int msgExported: 103
     readonly property int msgError: 104
     readonly property int msgSharing: 105
+    readonly property int msgFolder: 106
 
     // AppLoad closes the app when its root item sends this
     signal close()
@@ -105,6 +106,10 @@ Rectangle {
             case root.msgError:
                 root.status = message.message
                 break
+            case root.msgFolder:
+                browser.show(message)
+                browser.visible = true
+                break
             case root.msgSharing:
                 root.sharing = message.on
                 root.shareUrl = message.url
@@ -126,10 +131,24 @@ Rectangle {
         onOpen: path => root.openScore(path)
         onQuit: root.close()
         onRemove: path => root.command("deleteScore", { path: path })
+        onBrowse: root.command("browse", { path: "" })
         sharing: root.sharing
         shareUrl: root.shareUrl
         onShare: on => root.command("share", { on: on })
         onCreate: options => root.newScore(options)
+    }
+
+    FileBrowser {
+        id: browser
+        anchors.fill: parent
+        z: 10
+        onBrowse: path => root.command("browse", { path: path })
+        onChoose: path => {
+            browser.visible = false
+            root.status = "Opening…"
+            root.editing = true
+            root.command("import", { path: path })
+        }
     }
 
     // Uploads arrive in the scores folder: the list follows while sharing

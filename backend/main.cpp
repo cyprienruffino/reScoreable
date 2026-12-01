@@ -36,6 +36,7 @@ constexpr int MSG_FILES = 102;  // {files: [{path, title, modified}]}
 constexpr int MSG_EXPORTED = 103; // {path}
 constexpr int MSG_ERROR = 104;  // {message}
 constexpr int MSG_SHARING = 105; // {on, url}: sharing over Wi-Fi
+constexpr int MSG_FOLDER = 106; // {path, parent, entries: [{name, path, folder}]}
 
 namespace {
 
@@ -161,6 +162,18 @@ public:
             edited = false;
         } else if (action == "files") {
             sendFiles();
+            return;
+        } else if (action == "browse") {
+            sendFolder(command.value("path").toString());
+            return;
+        } else if (action == "import") {
+            QString saved;
+            const QString result = m_share.importFile(command.value("path").toString(), &saved);
+            if (saved.isEmpty()) {
+                sendError(result);
+                return;
+            }
+            handleCommand(QJsonObject { { "action", "open" }, { "path", saved } });
             return;
         } else if (action == "deleteScore") {
             // Into a trash folder rather than gone
@@ -435,6 +448,30 @@ private:
                 { "sample", true } });
         }
         m_appload.send(MSG_FILES, json({ { "files", files } }));
+    }
+
+    // A folder of the tablet: its folders and the files that can be imported
+    void sendFolder(QString path)
+    {
+        if (path.isEmpty() || !QFileInfo(path).isDir()) {
+            path = QDir::homePath();
+        }
+        const QDir dir(path);
+        QStringList filters;
+        for (const QString &extension : m_share.importableExtensions()) {
+            filters << "*." + extension << "*." + extension.toUpper();
+        }
+        QJsonArray entries;
+        for (const QFileInfo &entry : dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::IgnoreCase)) {
+            entries.append(QJsonObject { { "name", entry.fileName() }, { "path", entry.absoluteFilePath() }, { "folder", true } });
+        }
+        for (const QFileInfo &entry : dir.entryInfoList(filters, QDir::Files, QDir::Name | QDir::IgnoreCase)) {
+            entries.append(QJsonObject { { "name", entry.fileName() }, { "path", entry.absoluteFilePath() }, { "folder", false } });
+        }
+        QDir parent = dir;
+        const bool hasParent = parent.cdUp();
+        m_appload.send(MSG_FOLDER, json({ { "path", dir.absolutePath() },
+            { "parent", hasParent ? parent.absolutePath() : QString() }, { "entries", entries } }));
     }
 
     void exportPdf(QString path)

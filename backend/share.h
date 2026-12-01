@@ -5,6 +5,7 @@
 #pragma once
 
 #include <QString>
+#include <QStringList>
 
 #include <functional>
 #include <memory>
@@ -28,6 +29,10 @@ public:
     ~ShareServer();
 
     void addConverter(const Converter &converter);
+    // Imports a file from the tablet as a score, like an upload: returns what
+    // happened, and the new score's path in savedPath (empty on failure)
+    QString importFile(const QString &path, QString *savedPath);
+    QStringList importableExtensions() const;
     // Starts listening; returns the page's address, or "" if it couldn't
     QString start(quint16 port = 8080);
     void stop();

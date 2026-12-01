@@ -10,6 +10,7 @@ Rectangle {
     signal create(var options)
     signal quit()
     signal remove(string path)
+    signal browse()
     property bool editingList: false
     property string confirming: ""
     property int listPage: 0
@@ -111,7 +112,6 @@ Rectangle {
         }
         Row {
             spacing: 12
-            visible: scores.files.length > 0
             Chip { width: 72; text: "‹"; enabled: scores.listPage > 0; onClicked: scores.listPage-- }
             Text {
                 height: 72
@@ -121,6 +121,7 @@ Rectangle {
             }
             Chip { width: 72; text: "›"; enabled: scores.listPage < scores.listPages - 1; onClicked: scores.listPage++ }
             Item { width: 24; height: 1 }
+            Chip { text: "Open…"; onClicked: scores.browse() }
             Chip {
                 text: scores.editingList ? "Done" : "Edit list"
                 checked: scores.editingList
@@ -140,73 +141,92 @@ Rectangle {
             }
         }
 
-        Rectangle { width: parent.width; height: 3; color: "black" }
-        Text { text: "New score"; font.pixelSize: 40; font.bold: true }
+        Chip { text: "New score…"; onClicked: newScore.visible = true }
+    }
 
-        Text { text: "Staff"; font.pixelSize: 26 }
-        Flow {
-            width: parent.width
-            spacing: 12
-            Repeater {
-                model: scores.instruments
-                delegate: Chip { text: modelData.label; checked: scores.instrument === modelData.id; onClicked: scores.instrument = modelData.id }
-            }
-        }
-
-        Text { text: "Key: " + scores.keyName(scores.fifths); font.pixelSize: 26 }
-        Row {
-            spacing: 12
-            Chip { text: "♭"; width: 90; onClicked: scores.fifths = Math.max(-7, scores.fifths - 1) }
-            Chip { text: "C"; width: 90; checked: scores.fifths === 0; onClicked: scores.fifths = 0 }
-            Chip { text: "♯"; width: 90; onClicked: scores.fifths = Math.min(7, scores.fifths + 1) }
-        }
-
-        Text { text: "Time"; font.pixelSize: 26 }
-        Flow {
-            width: parent.width
-            spacing: 12
-            Repeater {
-                model: scores.meters
-                delegate: Chip {
-                    width: 110
-                    text: modelData[0] + "/" + modelData[1]
-                    checked: scores.meter[0] === modelData[0] && scores.meter[1] === modelData[1]
-                    onClicked: scores.meter = modelData
+    // The new score's settings, over the list
+    Rectangle {
+        id: newScore
+        anchors.fill: parent
+        visible: false
+        color: "white"
+        MouseArea { anchors.fill: parent }
+        Column {
+            anchors { fill: parent; margins: 40 }
+            spacing: 20
+                Item {
+                    width: parent.width
+                    height: 80
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: "New score"; font.pixelSize: 48; font.bold: true }
+                    Chip { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: "Cancel"; onClicked: newScore.visible = false }
                 }
-            }
-        }
 
-        Text { text: "Measures"; font.pixelSize: 26 }
-        Row {
-            spacing: 12
-            Repeater {
-                model: [8, 16, 32, 64]
-                delegate: Chip { width: 110; text: modelData; checked: scores.measures === modelData; onClicked: scores.measures = modelData }
-            }
-        }
+                Text { text: "Staff"; font.pixelSize: 26 }
+                Flow {
+                    width: parent.width
+                    spacing: 12
+                    Repeater {
+                        model: scores.instruments
+                        delegate: Chip { text: modelData.label; checked: scores.instrument === modelData.id; onClicked: scores.instrument = modelData.id }
+                    }
+                }
 
-        Text { text: "Pickup measure"; font.pixelSize: 26 }
-        Row {
-            spacing: 12
-            Repeater {
-                model: [[0, "None"], [8, "Eighth"], [4, "Quarter"], [2, "Half"]]
-                delegate: Chip { text: modelData[1]; checked: scores.pickup === modelData[0]; onClicked: scores.pickup = modelData[0] }
-            }
-        }
+                Text { text: "Key: " + scores.keyName(scores.fifths); font.pixelSize: 26 }
+                Row {
+                    spacing: 12
+                    Chip { text: "♭"; width: 90; onClicked: scores.fifths = Math.max(-7, scores.fifths - 1) }
+                    Chip { text: "C"; width: 90; checked: scores.fifths === 0; onClicked: scores.fifths = 0 }
+                    Chip { text: "♯"; width: 90; onClicked: scores.fifths = Math.min(7, scores.fifths + 1) }
+                }
 
-        Chip {
-            width: 360
-            height: 96
-            text: "Create"
-            onClicked: scores.create({
-                title: "Untitled",
-                instrument: scores.instrument,
-                fifths: scores.fifths,
-                beats: scores.meter[0],
-                beatUnit: scores.meter[1],
-                measures: scores.measures,
-                pickup: scores.pickup
-            })
+                Text { text: "Time"; font.pixelSize: 26 }
+                Flow {
+                    width: parent.width
+                    spacing: 12
+                    Repeater {
+                        model: scores.meters
+                        delegate: Chip {
+                            width: 110
+                            text: modelData[0] + "/" + modelData[1]
+                            checked: scores.meter[0] === modelData[0] && scores.meter[1] === modelData[1]
+                            onClicked: scores.meter = modelData
+                        }
+                    }
+                }
+
+                Text { text: "Measures"; font.pixelSize: 26 }
+                Row {
+                    spacing: 12
+                    Repeater {
+                        model: [8, 16, 32, 64]
+                        delegate: Chip { width: 110; text: modelData; checked: scores.measures === modelData; onClicked: scores.measures = modelData }
+                    }
+                }
+
+                Text { text: "Pickup measure"; font.pixelSize: 26 }
+                Row {
+                    spacing: 12
+                    Repeater {
+                        model: [[0, "None"], [8, "Eighth"], [4, "Quarter"], [2, "Half"]]
+                        delegate: Chip { text: modelData[1]; checked: scores.pickup === modelData[0]; onClicked: scores.pickup = modelData[0] }
+                    }
+                }
+
+                Chip {
+                    width: 360
+                    height: 96
+                    text: "Create"
+                    onClicked: newScore.visible = false || scores.create({
+                        title: "Untitled",
+                        instrument: scores.instrument,
+                        fifths: scores.fifths,
+                        beats: scores.meter[0],
+                        beatUnit: scores.meter[1],
+                        measures: scores.measures,
+                        pickup: scores.pickup
+                    })
+                }
+
         }
     }
 }
