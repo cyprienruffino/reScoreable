@@ -28,6 +28,9 @@
 #include <QJsonObject>
 #include <QPolygonF>
 #include <QPainter>
+#include <QFont>
+#include <QPageSize>
+#include <QPdfWriter>
 #include <QRegularExpression>
 
 #include <iostream>
@@ -47,6 +50,7 @@ constexpr int MSG_SHARING = 105; // {on, url}: sharing over Wi-Fi
 constexpr int MSG_FOLDER = 106; // {path, parent, entries: [{name, path, folder}]}
 constexpr int MSG_STROKE = 107; // a pen stroke while inking: {eraser, points: [x, y, …]} in screen pixels
 constexpr int MSG_INK = 108;    // the page's ink: {strokes: [[x, y, …]], width} in page pixels
+constexpr int MSG_GRID = 109;   // the chord grid: {measures: [{id, n, beats, chords: [{beat, text}], left, right, rehearsal}]}
 
 namespace {
 
@@ -170,6 +174,7 @@ public:
         const int dots = command.value("dots").toInt(0);
         std::string selected;
         bool edited = true;
+        bool gridEdited = false;
         QElapsedTimer editTimer;
         editTimer.start();
 
@@ -258,6 +263,17 @@ public:
             save();
             reengrave();
             edited = false;
+        } else if (action == "grid") {
+            sendGrid();
+            return;
+        } else if (action == "gridChord") {
+            // A chord set from the grid, on a beat of a measure
+            selected = m_score.setChordAt(command.value("measure").toString().toStdString(), command.value("beat").toDouble(1),
+                command.value("symbol").toString().toStdString());
+            gridEdited = true;
+        } else if (action == "exportGrid") {
+            exportGrid();
+            return;
         } else if (action == "inking") {
             // The pen draws ink instead of writing notes
             m_inking = command.value("on").toBool();
@@ -432,6 +448,9 @@ public:
             reengraveQuickly();
         }
         sendState();
+        if (gridEdited || action == "undo" || action == "redo") {
+            sendGrid();
+        }
     }
 
     // Called regularly while the full layout is being redone in the background:
@@ -476,6 +495,120 @@ private:
         if (!m_engraver.loadMei(m_score.engravingMei())) {
             sendError(QStringLiteral("Verovio couldn't engrave the score"));
         }
+    }
+
+    void sendGrid()
+    {
+        m_appload.send(MSG_GRID, "{\"measures\":" + m_score.chordGrid() + "}");
+    }
+
+    // The chord grid on A4, into My files: four measures a row, the chords
+    // placed by beat (two split the box), with repeats and rehearsal marks
+    void exportGrid()
+    {
+        const QJsonArray measures = QJsonDocument::fromJson(QByteArray::fromStdString(m_score.chordGrid())).array();
+        QString name = QString::fromStdString(m_score.title()) + " (chords)";
+        const QString path = outputDir + "/" + name + ".pdf";
+        QPdfWriter writer(path);
+        writer.setPageSize(QPageSize(QPageSize::A4));
+        writer.setPageMargins(QMarginsF(0, 0, 0, 0));
+        writer.setResolution(300);
+        writer.setTitle(name);
+        QPainter painter;
+        if (!painter.begin(&writer)) {
+            sendError(QStringLiteral("Couldn't write %1").arg(path));
+            return;
+        }
+        painter.setRenderHint(QPainter::Antialiasing);
+        const double margin = 150, width = writer.width() - 2 * margin, box = width / 4, rowHeight = box * 0.62;
+        auto font = [&](double pixels, bool bold) {
+            QFont f(QStringLiteral("Noto Sans"));
+            f.setPixelSize(int(pixels));
+            f.setBold(bold);
+            painter.setFont(f);
+        };
+        double y = margin;
+        auto header = [&] {
+            font(90, true);
+            painter.drawText(QRectF(margin, y, width, 120), Qt::AlignHCenter | Qt::AlignVCenter, QString::fromStdString(m_score.title()));
+            y += 130;
+            if (!m_score.composer().empty()) {
+                font(50, false);
+                painter.drawText(QRectF(margin, y, width, 70), Qt::AlignRight | Qt::AlignVCenter, QString::fromStdString(m_score.composer()));
+                y += 80;
+            }
+            y += 40;
+        };
+        header();
+        for (int i = 0; i < measures.size(); i++) {
+            if (i % 4 == 0 && i > 0) {
+                y += rowHeight + 40;
+                if (y + rowHeight > writer.height() - margin) {
+                    writer.newPage();
+                    y = margin;
+                }
+            }
+            const QJsonObject measure = measures[i].toObject();
+            const QRectF cell(margin + (i % 4) * box, y, box, rowHeight);
+            painter.setPen(QPen(Qt::black, 4));
+            painter.drawRect(cell);
+            // Barlines: repeats and double or final bars
+            const QString left = measure.value("left").toString(), right = measure.value("right").toString();
+            painter.setBrush(Qt::black);
+            if (left == "rptstart") {
+                painter.fillRect(QRectF(cell.left(), cell.top(), 14, cell.height()), Qt::black);
+                painter.drawEllipse(QPointF(cell.left() + 34, cell.center().y() - 30), 9, 9);
+                painter.drawEllipse(QPointF(cell.left() + 34, cell.center().y() + 30), 9, 9);
+            }
+            if (right == "rptend") {
+                painter.fillRect(QRectF(cell.right() - 14, cell.top(), 14, cell.height()), Qt::black);
+                painter.drawEllipse(QPointF(cell.right() - 34, cell.center().y() - 30), 9, 9);
+                painter.drawEllipse(QPointF(cell.right() - 34, cell.center().y() + 30), 9, 9);
+            } else if (right == "dbl") {
+                painter.drawLine(QPointF(cell.right() - 12, cell.top()), QPointF(cell.right() - 12, cell.bottom()));
+            } else if (right == "end") {
+                painter.fillRect(QRectF(cell.right() - 14, cell.top(), 14, cell.height()), Qt::black);
+            }
+            painter.setBrush(Qt::NoBrush);
+            font(32, false);
+            painter.setPen(Qt::darkGray);
+            painter.drawText(QRectF(cell.left() + 12, cell.top() + 6, 120, 40), Qt::AlignLeft | Qt::AlignTop, measure.value("n").toString());
+            painter.setPen(Qt::black);
+            if (const QString rehearsal = measure.value("rehearsal").toString(); !rehearsal.isEmpty()) {
+                font(48, true);
+                const QRectF mark(cell.left(), cell.top() - 70, 70, 64);
+                painter.drawRect(mark);
+                painter.drawText(mark, Qt::AlignCenter, rehearsal);
+            }
+            const QJsonArray chords = measure.value("chords").toArray();
+            auto chordText = [&](const QRectF &area, const QString &text, int flags) {
+                double size = chords.size() <= 2 ? 64 : 48;
+                font(size, true);
+                while (size > 30 && painter.fontMetrics().horizontalAdvance(text) > area.width() - 20) {
+                    font(size -= 4, true);
+                }
+                painter.drawText(area.adjusted(10, 0, -10, 0), flags, text);
+            };
+            if (chords.size() == 1) {
+                chordText(cell, chords[0].toObject().value("text").toString(), Qt::AlignCenter);
+            } else if (chords.size() == 2) {
+                painter.setPen(QPen(Qt::black, 2));
+                painter.drawLine(cell.bottomLeft(), cell.topRight());
+                chordText(QRectF(cell.left(), cell.top(), cell.width() / 2 + 40, cell.height() / 2 + 10),
+                    chords[0].toObject().value("text").toString(), Qt::AlignCenter);
+                chordText(QRectF(cell.center().x() - 40, cell.center().y() - 10, cell.width() / 2 + 40, cell.height() / 2 + 10),
+                    chords[1].toObject().value("text").toString(), Qt::AlignCenter);
+            } else {
+                // Side by side, in order
+                const double slice = cell.width() / chords.size();
+                for (int c = 0; c < chords.size(); c++) {
+                    chordText(QRectF(cell.left() + c * slice, cell.top(), slice, cell.height()),
+                        chords[c].toObject().value("text").toString(), Qt::AlignCenter);
+                }
+            }
+        }
+        painter.end();
+        m_appload.send(MSG_EXPORTED, json({ { "path", path } }));
     }
 
     // A score's ink is kept beside it, in the ink folder

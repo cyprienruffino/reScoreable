@@ -24,6 +24,16 @@ static int count(const std::string &text, const std::string &pattern)
     return std::distance(std::sregex_iterator(text.begin(), text.end(), re), std::sregex_iterator());
 }
 
+// Occurrences of a plain text, not a pattern
+static int countText(const std::string &text, const std::string &part)
+{
+    int n = 0;
+    for (size_t at = text.find(part); at != std::string::npos; at = text.find(part, at + part.size())) {
+        n++;
+    }
+    return n;
+}
+
 static bool engraves(const std::string &mei)
 {
     vrv::Toolkit toolkit(false);
@@ -343,6 +353,30 @@ int main()
         check(count(piano.engravingMei(), "<harm") == 0, "chord symbols can be hidden too");
         piano.setHidden({ 1, 2 }, false);
         check(piano.hiddenStaves().empty(), "one staff stays shown");
+    }
+    // The chord grid: chords by measure and beat, edited from the grid
+    {
+        Score grid;
+        grid.create({});
+        const std::vector<std::string> measures = grid.measureIds();
+        grid.setChordAt(measures[0], 1, "C");
+        grid.setChordAt(measures[0], 3, "G7");
+        grid.setNote(grid.nextEvent(grid.firstEvent(), 1), 4, 1, 0); // a whole note in measure 2
+        const std::vector<std::string> after = grid.measureIds();
+        grid.setChordAt(after[1], 3, "Am"); // no note starts there
+        const std::string json = grid.chordGrid();
+        check(countText(json, R"("text":"C")") == 1 && countText(json, R"({"beat":3,"text":"G7"})") == 1, "the grid has the chords by beat", json);
+        check(countText(json, R"({"beat":3,"text":"Am"})") == 1, "a chord between notes is kept by its beat", json);
+        check(countText(grid.mei(), "tstamp=\"3\"") == 2, "and placed by their beat, like one over a bar rest", grid.mei());
+        check(countText(json, R"("chords":[])") == int(after.size()) - 2, "measures without chords are empty", json);
+        grid.setChordAt(measures[0], 3, "G9");
+        grid.setChordAt(measures[0], 1, "");
+        const std::string edited = grid.chordGrid();
+        check(countText(edited, R"("text":"G9")") == 1 && countText(edited, R"("text":"G7")") == 0 && countText(edited, R"("text":"C")") == 0,
+            "chords are replaced and removed", edited);
+        check(engraves(grid.mei()), "a score edited from its grid engraves");
+        grid.undo();
+        check(countText(grid.chordGrid(), R"("text":"C")") == 1, "grid edits undo");
     }
     std::printf("%s\n", failures ? "FAILED" : "all passed");
     (void)last;

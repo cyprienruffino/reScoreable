@@ -12,11 +12,37 @@ Rectangle {
     // Typing a symbol the buttons can't build, starting from this one
     signal type(string symbol)
 
+    // From the chord grid: the measure whose chords are set, beat by beat
+    property var measure: null
+    property int beat: 1
+
+    function chordAt(beat) {
+        for (const chord of (measure ? measure.chords : [])) {
+            if (Math.abs(chord.beat - beat) < 0.01) {
+                return chord.text
+            }
+        }
+        return ""
+    }
+
     // Opens on the chord symbol shown there, if any
     function open(current) {
+        measure = null
+        load(current)
+    }
+
+    // Opens on a measure of the grid, on its first chord or first beat
+    function openMeasure(m) {
+        measure = m
+        beat = m.chords.length > 0 ? Math.max(1, Math.round(m.chords[0].beat)) : 1
+        load(chordAt(beat))
+    }
+
+    function load(current) {
         const parts = /^([A-G])([b#]?)(.*?)(?:\/([A-G])([b#]?))?$/.exec(current || "")
         if (current && (!parts || qualities.indexOf(parts[3]) < 0)) {
             // Not one the buttons build: type it
+            visible = false
             type(current)
             return
         }
@@ -52,6 +78,23 @@ Rectangle {
                 Chip { text: "Type…"; onClicked: { panel.visible = false; panel.type(panel.symbol) } }
                 Chip { text: "Remove"; onClicked: { panel.apply(""); panel.visible = false } }
                 Chip { text: "Apply"; onClicked: { panel.apply(panel.symbol); panel.visible = false } }
+            }
+        }
+        // In the grid: which beat of the measure
+        Text { visible: !!panel.measure; text: panel.measure ? "Measure " + panel.measure.n + ", beat" : ""; font.pixelSize: 24 }
+        Flow {
+            visible: !!panel.measure
+            width: parent.width
+            spacing: 8
+            Repeater {
+                model: panel.measure ? panel.measure.beats : 0
+                delegate: Chip {
+                    readonly property string chord: panel.chordAt(index + 1)
+                    minimumWidth: 100
+                    text: (index + 1) + (chord ? " · " + chord : "")
+                    checked: panel.beat === index + 1
+                    onClicked: { panel.beat = index + 1; panel.load(chord) }
+                }
             }
         }
         Text { text: "Root"; font.pixelSize: 24 }

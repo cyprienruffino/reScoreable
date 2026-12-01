@@ -43,6 +43,22 @@ Rectangle {
     property var ink: ({ strokes: [], width: 1.5 })
     onInkChanged: inkLayer.requestPaint()
 
+    // The chord grid, from the backend: shown instead of the pages
+    property bool gridShown: false
+    property var grid: []
+    signal exportGrid()
+    onGridShownChanged: if (gridShown) command("grid", {})
+
+    // A chord from the chord panel: on the selection, or on a beat of the
+    // grid's measure
+    function setChord(symbol) {
+        if (chords.measure) {
+            command("gridChord", { measure: chords.measure.id, beat: chords.beat, symbol: symbol })
+        } else {
+            command("chordSymbol", { id: state.selected, symbol: symbol })
+        }
+    }
+
     // A stroke from the backend, in screen pixels: drawn ink is shown at once
     // and sent back placed on the page; the eraser end removes the strokes it
     // passes over
@@ -275,7 +291,8 @@ Rectangle {
             PaletteButton { width: 56; height: 76; text: "›"; enabled: (editor.state.page || 1) < (editor.state.pages || 1); onClicked: editor.command("page", { page: editor.state.page + 1 }) }
             PaletteButton { width: 70; height: 76; icon: "undo"; enabled: !!editor.state.canUndo; onClicked: editor.command("undo", {}) }
             PaletteButton { width: 70; height: 76; icon: "redo"; enabled: !!editor.state.canRedo; onClicked: editor.command("redo", {}) }
-            Chip { width: 96; text: "Read"; onClicked: editor.reading = true }
+            Chip { width: 84; text: "Grid"; onClicked: editor.gridShown = true }
+            Chip { width: 90; text: "Read"; onClicked: editor.reading = true }
             Chip { width: 84; text: "PDF"; onClicked: editor.exportPdf() }
         }
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 3; color: "black" }
@@ -409,6 +426,21 @@ Rectangle {
         onClicked: editor.reading = false
     }
 
+    ChordGrid {
+        id: gridView
+        anchors.fill: parent
+        z: 5 // over the page and the palette
+        visible: editor.gridShown
+        measures: editor.grid
+        title: editor.state.title || ""
+        canUndo: !!editor.state.canUndo
+        canRedo: !!editor.state.canRedo
+        onBack: { chords.visible = false; editor.gridShown = false }
+        onEdit: measure => chords.openMeasure(measure)
+        onCommand: (action, args) => editor.command(action, args)
+        onExportPdf: editor.exportGrid()
+    }
+
     MorePanel {
         id: more
         anchors { left: parent.left; right: parent.right; bottom: statusBar.top }
@@ -428,11 +460,12 @@ Rectangle {
 
     TextPanel {
         id: textPanel
+        z: 6
         anchors { left: parent.left; right: parent.right }
         y: editor.height - Math.max(Qt.inputMethod.keyboardRectangle.height, 450) - height
         height: 280
         onApply: (kind, text) => kind === "harm"
-            ? editor.command("chordSymbol", { id: editor.state.selected, symbol: text })
+            ? editor.setChord(text)
             : editor.command("text", { id: editor.state.selected, kind: kind, text: text })
     }
 
@@ -448,9 +481,10 @@ Rectangle {
 
     ChordPanel {
         id: chords
+        z: 6
         anchors { left: parent.left; right: parent.right; bottom: statusBar.top }
-        height: 760
-        onApply: symbol => editor.command("chordSymbol", { id: editor.state.selected, symbol: symbol })
+        height: measure ? 900 : 760
+        onApply: symbol => editor.setChord(symbol)
         onType: symbol => textPanel.open("harm", "Chord symbol, as it should read (like B7alt or C7#9)", symbol)
     }
 

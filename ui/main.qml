@@ -20,6 +20,7 @@ Rectangle {
     readonly property int msgFolder: 106
     readonly property int msgStroke: 107
     readonly property int msgInk: 108
+    readonly property int msgGrid: 109
 
     // AppLoad closes the app when its root item sends this
     signal close()
@@ -120,6 +121,9 @@ Rectangle {
             case root.msgInk:
                 editor.ink = message
                 break
+            case root.msgGrid:
+                editor.grid = message.measures
+                break
             case root.msgFolder:
                 browser.show(message)
                 browser.visible = true
@@ -197,6 +201,10 @@ Rectangle {
             root.status = "Exporting…"
             root.exporting = true
             root.command("exportPdf")
+        }
+        onExportGrid: {
+            root.exporting = true
+            root.command("exportGrid")
         }
     }
 

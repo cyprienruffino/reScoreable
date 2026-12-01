@@ -126,6 +126,14 @@ public:
     // lends at its beat
     std::string chordShownAt(const std::string &eventId) const;
 
+    // The score as a chord grid, measure by measure, as JSON: [{id, n, beats,
+    // chords: [{beat, text}], left, right, rehearsal}]. Chords come from the
+    // staves shown, or are lent by a hidden one, as on the pages.
+    std::string chordGrid() const;
+    // Sets the chord symbol on a beat of a measure (from 1), or removes it
+    // with ""; the one shown there is replaced. Returns an id to select.
+    std::string setChordAt(const std::string &measureId, double beat, const std::string &symbol);
+
     bool undo();
     bool redo();
     bool canUndo() const { return !m_undo.empty(); }
@@ -151,6 +159,9 @@ private:
     void meterOf(pugi::xml_node measure, int *count, int *unit) const;
     void hideParts(pugi::xml_node root) const;
     double beatOf(pugi::xml_node measure, pugi::xml_node control) const;
+    // The chord symbols shown in a measure, by beat: from the staves shown
+    // first, top down, then from the top hidden staff that has some
+    std::vector<std::pair<double, pugi::xml_node>> chordsShown(pugi::xml_node measure) const;
     // With intoTuplets, a tuplet's events are listed instead of the tuplet
     std::vector<Event> events(pugi::xml_node layer, bool intoTuplets = false) const;
     int eventLength(pugi::xml_node node) const;
