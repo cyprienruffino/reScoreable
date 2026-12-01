@@ -21,11 +21,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1796075259,
-        "narHash": "sha256-L7HSzoeCzcc7gitezR+wmCyAOtmqfZxafRw9Wqw4skU=",
+        "lastModified": 1796086875,
+        "narHash": "sha256-NIz8tOVJRCvA62l+rz3SaaYL9SSY5NpvJzAkvchdcLI=",
         "ref": "refs/heads/main",
-        "rev": "c6368479d266b86301fdf69bb225b2a597b31081",
-        "revCount": 23,
+        "rev": "4ff53565d35204534f3d1d2af2d38f4aa1b972d7",
+        "revCount": 25,
         "type": "git",
         "url": "https://github.com/cyprienruffino/cyps-remarkable-tools"
       },
