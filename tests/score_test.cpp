@@ -330,6 +330,10 @@ int main()
         check(count(piano.mei(), "<staffDef ") == 2, "the score keeps the hidden staff");
         check(!piano.onHiddenStaff(piano.firstEvent()), "the first event is on a staff shown");
         check(piano.onHiddenStaff(note), "the treble's notes are hidden");
+        // Chord symbols on both staves (as in parts, transposed): only one set
+        piano.setHidden({ 1 }, false);
+        piano.setChordSymbol(piano.firstEvent(), "C"); // the bass's
+        check(count(piano.engravingMei(), "<harm") == 1, "a staff shown with chord symbols keeps its own only", piano.engravingMei());
         piano.setHidden({ 1 }, true);
         check(count(piano.engravingMei(), "<harm") == 0, "chord symbols can be hidden too");
         piano.setHidden({ 1, 2 }, false);

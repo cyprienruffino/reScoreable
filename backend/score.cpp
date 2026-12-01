@@ -881,7 +881,8 @@ std::vector<std::pair<int, std::string>> Score::staffList() const
 
 // Takes the hidden staves out of an engraving copy, with what's attached to
 // them alone. Chord symbols, tempos and rehearsal marks of a hidden staff go
-// to the top staff shown, at the same beat, unless chord symbols are hidden.
+// to the top staff shown, at the same beat, unless chord symbols are hidden,
+// or the staves shown have their own.
 void Score::hideParts(pugi::xml_node root) const
 {
     if (m_hiddenStaves.empty() && !m_chordSymbolsHidden) {
@@ -905,6 +906,30 @@ void Score::hideParts(pugi::xml_node root) const
             break;
         }
     }
+    // Where each of those comes from: a staff shown that has some keeps its
+    // own, else the top hidden staff that has some lends them. Parts often
+    // repeat the chord symbols, transposed: only one set is shown.
+    std::map<std::string, int> source;
+    for (const char *kind : { "harm", "tempo", "reh" }) {
+        int shownWith = 0, hiddenWith = 0;
+        for (const pugi::xpath_node &found : root.select_nodes((std::string("//*[local-name()='") + kind + "']").c_str())) {
+            std::istringstream in(found.node().attribute("staff").value());
+            for (int n; in >> n;) {
+                if (m_hiddenStaves.count(n)) {
+                    hiddenWith = hiddenWith ? std::min(hiddenWith, n) : n;
+                } else {
+                    shownWith = n;
+                }
+            }
+        }
+        source[kind] = shownWith ? 0 : hiddenWith;
+    }
+    auto fromSource = [&](pugi::xml_node node) {
+        std::istringstream in(node.attribute("staff").value());
+        int n = 0;
+        in >> n;
+        return n == source[node.name()];
+    };
     std::vector<pugi::xml_node> removed;
     for (const pugi::xpath_node &found : root.select_nodes("//*[local-name()='staffDef']")) {
         if (m_hiddenStaves.count(found.node().attribute("n").as_int())) {
@@ -921,6 +946,9 @@ void Score::hideParts(pugi::xml_node root) const
                 removed.push_back(child);
             } else if (name == "staff" && m_hiddenStaves.count(child.attribute("n").as_int())) {
                 removed.push_back(child);
+            } else if ((name == "harm" || name == "tempo" || name == "reh") && hidden(child.attribute("staff").value())
+                && !fromSource(child)) {
+                removed.push_back(child); // shown from another staff
             } else if ((name == "harm" || name == "tempo" || name == "reh") && hidden(child.attribute("staff").value())) {
                 // Chord symbols, tempos and rehearsal marks are for everyone:
                 // at their event's beat, on the top staff shown
