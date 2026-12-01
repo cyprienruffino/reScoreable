@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.1">
+  <meiHead><fileDesc><titleStmt><title>Instruments and voices</title><respStmt><persName role="composer">Test</persName></respStmt></titleStmt><pubStmt/></fileDesc></meiHead>
+  <music><body><mdiv><score>
+    <scoreDef keysig="2s" meter.count="4" meter.unit="4">
+      <staffGrp symbol="bracket" bar.thru="false">
+        <staffDef n="1" lines="5" clef.shape="G" clef.line="2" label="Flute"/>
+        <staffDef n="2" lines="5" clef.shape="G" clef.line="2" clef.dis="8" clef.dis.place="below" label="Guitar"/>
+        <staffDef n="3" lines="5" clef.shape="F" clef.line="4" label="Cello"/>
+      </staffGrp>
+    </scoreDef>
+    <section>
+      <measure xml:id="m1" n="1">
+        <staff n="1"><layer n="1">
+          <note xml:id="a1" pname="a" oct="5" dur="2"/>
+          <note xml:id="a2" pname="f" oct="5" dur="4" accid.ges="s"/>
+          <note xml:id="a3" pname="c" oct="6" dur="4" accid="n"/>
+        </layer>
+        <layer n="2">
+          <note xml:id="b1" pname="d" oct="5" dur="4"/>
+          <space dur="4"/>
+          <note xml:id="b2" pname="d" oct="5" dur="4"/>
+          <rest xml:id="b3" dur="4"/>
+        </layer></staff>
+        <staff n="2"><layer n="1">
+          <chord xml:id="g1" dur="4"><note pname="d" oct="3"/><note pname="a" oct="3"/><note pname="f" oct="4" accid.ges="s"/></chord>
+          <rest dur="4"/>
+          <chord xml:id="g2" dur="2"><note pname="e" oct="3"/><note pname="b" oct="3"/><note pname="g" oct="4"/></chord>
+        </layer></staff>
+        <staff n="3"><layer n="1">
+          <note xml:id="c1" pname="d" oct="2" dur="1"/>
+        </layer></staff>
+      </measure>
+      <measure xml:id="m2" n="2">
+        <staff n="1"><layer n="1">
+          <mRest/>
+        </layer></staff>
+        <staff n="2"><layer n="1">
+          <rest dur="2" dots="1"/>
+          <note pname="a" oct="3" dur="8"/>
+          <note pname="g" oct="3" dur="8" accid="s"/>
+        </layer></staff>
+        <staff n="3"><layer n="1">
+          <note pname="a" oct="2" dur="2"/>
+          <clef shape="C" line="4"/>
+          <note pname="a" oct="3" dur="2"/>
+        </layer></staff>
+      </measure>
+      <scoreDef keysig="1f" meter.count="3" meter.unit="4"/>
+      <measure xml:id="m3" n="3">
+        <staff n="1"><layer n="1">
+          <note pname="b" oct="4" dur="2" dots="1" accid.ges="f"/>
+        </layer></staff>
+        <staff n="2"><layer n="1">
+          <note pname="f" oct="3" dur="4"/>
+          <note pname="f" oct="3" dur="4" accid="s"/>
+          <note pname="f" oct="3" dur="4" accid.ges="s"/>
+        </layer></staff>
+        <staff n="3"><layer n="1">
+          <note pname="b" oct="3" dur="2" dots="1" accid.ges="f"/>
+        </layer></staff>
+      </measure>
+      <measure xml:id="m4" n="4" right="end">
+        <staff n="1"><layer n="1">
+          <note pname="a" oct="4" dur="2" dots="1"/>
+        </layer></staff>
+        <staff n="2"><layer n="1">
+          <mRest/>
+        </layer></staff>
+        <staff n="3"><layer n="1">
+          <clef shape="F" line="4"/>
+          <note pname="d" oct="3" dur="2" dots="1"/>
+        </layer></staff>
+      </measure>
+    </section>
+  </score></mdiv></body></music>
+</mei>
