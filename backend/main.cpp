@@ -405,15 +405,22 @@ private:
         }
     }
 
+    // Whether a page of the last layout, from its first measure to the next
+    // page's, is still in the score
+    bool pageStillThere(const std::string &first, const std::string &end) const
+    {
+        const std::vector<std::string> measures = m_score.measureIds();
+        auto exists = [&](const std::string &id) { return std::find(measures.begin(), measures.end(), id) != measures.end(); };
+        return !first.empty() && exists(first) && (end.empty() || exists(end));
+    }
+
     // After an edit: engraves the page being edited with the previous
     // layout's breaks, right away, and the whole score in the background
     void reengraveQuickly()
     {
         const auto [first, end] = m_engraver.excerptRange(m_page);
-        const std::vector<std::string> measures = m_score.measureIds();
-        auto exists = [&](const std::string &id) { return std::find(measures.begin(), measures.end(), id) != measures.end(); };
-        if (first.empty() || !exists(first) || (!end.empty() && !exists(end))) {
-            reengrave(); // the page's measures are gone
+        if (!pageStillThere(first, end)) {
+            reengrave();
             return;
         }
         QElapsedTimer timer;
@@ -436,6 +443,17 @@ private:
     {
         const int pages = std::max(1, m_engraver.pageCount());
         m_page = std::clamp(m_page, 1, pages);
+        // Pages are drawn from excerpts, as after edits, so they don't shift
+        if (!m_engraver.excerptShows(m_page)) {
+            QElapsedTimer timer;
+            timer.start();
+            const auto [first, end] = m_engraver.excerptRange(m_page);
+            if (pageStillThere(first, end)) {
+                const std::string excerpt = m_score.excerpt(first, end);
+                m_excerptTime = timer.nsecsElapsed() / 1e6;
+                m_engraver.loadExcerpt(excerpt, m_page);
+            }
+        }
         std::vector<PageElement> elements;
         std::vector<PageStaff> staves;
         const QImage image = m_engraver.renderPage(m_page, &elements, &staves);

@@ -781,6 +781,19 @@ std::string Score::excerpt(const std::string &firstMeasure, const std::string &e
             }
         }
         scoreDef.remove_child("pgHead");
+        // Staves are named in full on the score's first system only, the
+        // others have the short names
+        std::vector<pugi::xml_node> labels;
+        for (const pugi::xpath_node &found : scoreDef.select_nodes(".//*[local-name()='label' or local-name()='labelAbbr']")) {
+            labels.push_back(found.node());
+        }
+        for (pugi::xml_node label : labels) {
+            if (std::strcmp(label.name(), "label") == 0) {
+                label.parent().remove_child(label);
+            } else {
+                label.set_name("label");
+            }
+        }
     } else {
         addPageHeader(copy);
     }

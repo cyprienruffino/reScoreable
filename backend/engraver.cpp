@@ -316,7 +316,10 @@ void Engraver::loadExcerpt(const std::string &mei, int page)
     timer.start();
     // The title only heads the first page
     applyOptions(*m_window, m_width, m_height, m_scale, page == 1);
-    m_window->SetOptions(R"({"breaks": "encoded"})");
+    // The excerpt's last system is only the score's last on its last page:
+    // elsewhere it's justified to the page's width, whatever its length
+    const bool lastPage = page >= int(m_pageStarts.size());
+    m_window->SetOptions(std::string(R"({"breaks": "encoded", "minLastJustification": )") + (lastPage ? "0.8" : "0") + "}");
     m_windowPage = m_window->LoadData(withBreaks(mei, m_systemStarts)) ? page : 0;
     timings.load = timer.nsecsElapsed() / 1e6;
 }
@@ -356,8 +359,11 @@ bool Engraver::backgroundFinished()
     const std::vector<std::string> pageStarts = m_pageStarts;
     const std::set<std::string> systemStarts = m_systemStarts;
     findPageStarts();
+    if (pageStarts == m_pageStarts && systemStarts == m_systemStarts) {
+        return false;
+    }
     m_windowPage = 0;
-    return pageStarts != m_pageStarts || systemStarts != m_systemStarts;
+    return true;
 }
 
 void Engraver::waitForBackground()

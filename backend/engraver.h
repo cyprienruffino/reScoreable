@@ -70,8 +70,14 @@ public:
     // end): the excerpt to engrave for the page
     std::pair<std::string, std::string> excerptRange(int page) const;
     std::vector<std::string> pageStarts() const { return m_pageStarts; }
-    // Engraves an excerpt holding a page; renderPage(page) then draws it
+    // Engraves an excerpt holding a page, with the layout's system breaks;
+    // renderPage(page) then draws it. Pages are best drawn this way: Verovio
+    // spaces notes a little differently with breaks it finds itself than
+    // with the same breaks encoded, so pages drawn from the full layout
+    // would shift a little when an edit draws them from an excerpt.
     void loadExcerpt(const std::string &mei, int page);
+    // Whether renderPage(page) draws from an excerpt
+    bool excerptShows(int page) const { return m_windowPage == page; }
 
     // Lays the score out in pages of this size, in pixels of a 264 dpi screen
     void setPageSize(int width, int height);

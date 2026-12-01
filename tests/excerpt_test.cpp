@@ -7,21 +7,43 @@
 #include <QElapsedTimer>
 #include <QGuiApplication>
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
-#include <set>
+#include <map>
 #include <sstream>
 
-static std::set<std::string> events(const std::vector<PageElement> &elements)
+// The page's notes and rests, and where they are
+static std::map<std::string, QPointF> events(const std::vector<PageElement> &elements)
 {
-    std::set<std::string> ids;
+    std::map<std::string, QPointF> found;
     for (const PageElement &element : elements) {
         if (element.kind == "note" || element.kind == "rest" || element.kind == "mRest" || element.kind == "chord") {
-            ids.insert(element.id);
+            found[element.id] = element.rect.topLeft();
         }
     }
-    return ids;
+    return found;
+}
+
+// The same notes and rests (and with EXCERPT_POSITIONS, at the same places,
+// give or take a few pixels; Verovio spaces them a little differently with
+// encoded breaks): what differs, or ""
+static std::string difference(const std::map<std::string, QPointF> &full, const std::map<std::string, QPointF> &part)
+{
+    for (const auto &[id, at] : full) {
+        const auto other = part.find(id);
+        if (other == part.end()) {
+            return id + " missing from the excerpt";
+        }
+        if (std::getenv("EXCERPT_POSITIONS") && (std::abs(other->second.x() - at.x()) > 8 || std::abs(other->second.y() - at.y()) > 8)) {
+            char text[160];
+            std::snprintf(text, sizeof text, "%s at %.0f,%.0f instead of %.0f,%.0f", id.c_str(), other->second.x(),
+                other->second.y(), at.x(), at.y());
+            return text;
+        }
+    }
+    return part.size() == full.size() ? "" : "the excerpt has more";
 }
 
 int main(int argc, char **argv)
@@ -54,8 +76,8 @@ int main(int argc, char **argv)
         engraver.loadExcerpt(score.excerpt(first, end), page);
         excerptTime += engraver.timings.load;
         engraver.renderPage(page, &part);
-        if (events(full) != events(part)) {
-            std::printf("page %d: %zu events in the full layout, %zu from the excerpt\n", page, events(full).size(), events(part).size());
+        if (const std::string different = difference(events(full), events(part)); !different.empty()) {
+            std::printf("page %d: %s\n", page, different.c_str());
             if (std::getenv("EXCERPT_DEBUG")) {
                 for (const auto *list : { &full, &part }) {
                     std::printf("  measures:");
