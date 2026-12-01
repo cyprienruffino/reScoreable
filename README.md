@@ -32,7 +32,8 @@ pen, read and edit MuseScore files, export PDFs.
   every edit in `~/.local/share/score/scores`. **Open…** imports MEI,
   MusicXML and MuseScore files (`.mscz`, `.mscx`, MuseScore 1 to 4) from the
   tablet. **PDF** exports the score on A4 into My files. **Share over Wi-Fi**
-  (in the score list) serves a page on the local network for downloading
+  (in the score list) serves a page on the local network, at
+  `http://<the tablet's address>:8080`, for downloading
   scores as MEI or MuseScore `.mscz`, and adding MEI, MusicXML or MuseScore
   files.
 

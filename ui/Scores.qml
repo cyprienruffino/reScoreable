@@ -132,13 +132,22 @@ Rectangle {
 
         Row {
             spacing: 16
-            Chip { text: scores.sharing ? "Stop sharing" : "Share over Wi-Fi"; checked: scores.sharing; onClicked: scores.share(!scores.sharing) }
-            Text {
-                height: 72
-                verticalAlignment: Text.AlignVCenter
+            Chip { id: shareChip; text: scores.sharing ? "Stop sharing" : "Share over Wi-Fi"; checked: scores.sharing; onClicked: scores.share(!scores.sharing) }
+            // Browsers try https first, which this page doesn't speak: the
+            // address is given whole, http:// included
+            Column {
                 visible: scores.sharing
-                text: "Open " + scores.shareUrl.replace("http://", "") + "\nin a browser on the same network"
-                font.pixelSize: 24
+                width: scores.width - shareChip.width - 16 - 80
+                spacing: 4
+                Text { text: "In a browser on the same Wi-Fi, open"; font.pixelSize: 24 }
+                Text { text: scores.shareUrl; font.pixelSize: 30; font.bold: true }
+                Text {
+                    width: parent.width
+                    text: "Type the http:// too: without it, browsers try https://, and the page won't load."
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 22
+                    color: "#444"
+                }
             }
         }
 
