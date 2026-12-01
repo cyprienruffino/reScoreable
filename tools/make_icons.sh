@@ -40,3 +40,11 @@ SVG
 arrow undo ""
 arrow redo "translate(100,0) scale(-1,1)"
 rm -f /tmp/score-icon.svg
+
+# The select tool: a pointer
+cat > /tmp/score-icon.svg <<SVG
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 100 100">
+<path d="M32 18 V74 L45 61 L55 82 L64 78 L54 57 H72 Z" fill="black" stroke="black" stroke-width="4" stroke-linejoin="round"/></svg>
+SVG
+rsvg-convert -w 96 -h 96 /tmp/score-icon.svg -o ui/icons/select.png
+rm -f /tmp/score-icon.svg

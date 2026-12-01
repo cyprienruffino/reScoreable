@@ -28,12 +28,14 @@ Rectangle {
     property int dots: 0
     property bool chordMode: false
     property int voice: 1
+    // With the select tool, the pen selects like a finger instead of writing
+    property bool selecting: false
     // Reading: the page fills the screen, taps turn pages
     property bool reading: false
     onReadingChanged: Qt.callLater(() => command("size", { width: Math.round(pageArea.width), height: Math.round(pageArea.height) }))
-    // Palette durations change the selection only after selecting with a
-    // finger, so they don't change what the pen just wrote
-    property bool selectedByFinger: false
+    // Palette durations change the selection only after selecting it (with a
+    // finger or the select tool), so they don't change what the pen just wrote
+    property bool selectedNotWritten: false
 
     readonly property var selection: state.selection || ({})
     readonly property bool hasEvent: ["note", "chord", "rest", "mRest"].indexOf(selection.kind) >= 0
@@ -128,11 +130,15 @@ Rectangle {
             readingTap(x)
             return
         }
+        if (selecting) {
+            selectAt(x, y)
+            return
+        }
         const target = staffAt(x, y)
         if (!target) {
             return
         }
-        selectedByFinger = false
+        selectedNotWritten = false
         if (chordMode && hasNote) {
             command("chordNote", { id: state.selected, steps: target.steps })
             return
@@ -157,7 +163,11 @@ Rectangle {
             command("page", { page: (state.page || 1) + 1 })
             return
         }
-        // The smallest note or rest under the finger, or near it
+        selectAt(x, y)
+    }
+
+    // Selects the smallest note or rest under the pen or finger, or near it
+    function selectAt(x, y) {
         let best = null
         let bestDistance = 60
         for (const element of layout.elements || []) {
@@ -173,21 +183,21 @@ Rectangle {
             }
         }
         if (best) {
-            selectedByFinger = true
+            selectedNotWritten = true
             command("select", { id: best.id })
         }
     }
 
     function chooseDuration(value) {
         duration = value
-        if (selectedByFinger && hasEvent) {
+        if (selectedNotWritten && hasEvent) {
             command("duration", { id: state.selected, dur: value, dots: dots })
         }
     }
 
     function toggleDot() {
         dots = dots ? 0 : 1
-        if (selectedByFinger && hasEvent && selection.dur) {
+        if (selectedNotWritten && hasEvent && selection.dur) {
             command("duration", { id: state.selected, dur: selection.dur, dots: dots })
         }
     }
@@ -379,6 +389,7 @@ Rectangle {
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 8
+            PaletteButton { icon: "select"; checked: editor.selecting; onClicked: editor.selecting = !editor.selecting }
             PaletteButton { icon: "whole"; checked: editor.duration === 1; onClicked: editor.chooseDuration(1) }
             PaletteButton { icon: "half"; checked: editor.duration === 2; onClicked: editor.chooseDuration(2) }
             PaletteButton { icon: "quarter"; checked: editor.duration === 4; onClicked: editor.chooseDuration(4) }

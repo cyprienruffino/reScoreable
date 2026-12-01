@@ -12,6 +12,7 @@
         <file>ui/FileBrowser.qml</file>
         <file>ui/PaletteButton.qml</file>
         <file>ui/Library.qml</file>
+        <file>ui/icons/select.png</file>
         <file>ui/icons/whole.png</file>
         <file>ui/icons/half.png</file>
         <file>ui/icons/quarter.png</file>
