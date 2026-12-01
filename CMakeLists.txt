@@ -87,7 +87,7 @@ add_custom_target(resources ALL DEPENDS ${CMAKE_BINARY_DIR}/resources.rcc)
 # The AppLoad application directory: cmake --install <build> --prefix dist/rescoreable.
 # Verovio's fonts and glyphs go in backend/verovio, next to the backend.
 install(TARGETS entry DESTINATION backend)
-install(FILES manifest.json icon.png ${CMAKE_BINARY_DIR}/resources.rcc DESTINATION .)
+install(FILES manifest.json icon.png LICENSE ${CMAKE_BINARY_DIR}/resources.rcc DESTINATION .)
 install(DIRECTORY ${VEROVIO}/data/ DESTINATION backend/verovio)
 install(DIRECTORY samples DESTINATION backend)
 
