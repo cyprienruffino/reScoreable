@@ -46,6 +46,11 @@ QString scoresDir()
     return QDir::homePath() + QStringLiteral("/.local/share/score/scores");
 }
 
+QString settingsPath()
+{
+    return QDir::homePath() + QStringLiteral("/.local/share/score/settings.json");
+}
+
 std::string json(const QJsonObject &object)
 {
     return QJsonDocument(object).toJson(QJsonDocument::Compact).toStdString();
@@ -93,6 +98,10 @@ public:
         , m_share(scoresDir(), "backend/verovio")
     {
         QDir().mkpath(outputDir);
+        // Settings kept between sessions
+        bool ok = false;
+        m_settings = QJsonDocument::fromJson(readFile(settingsPath(), &ok).toUtf8()).object();
+        m_engraver.setScale(m_settings.value("scale").toInt(100));
         // MuseScore files, in the Wi-Fi page
         m_share.addConverter({ QStringLiteral("mscz"), QStringLiteral("MuseScore"),
             [](const std::string &mei, QString *error) {
@@ -212,6 +221,8 @@ public:
             edited = false;
         } else if (action == "zoom") {
             m_engraver.setScale(command.value("scale").toInt(100));
+            m_settings["scale"] = m_engraver.scale();
+            writeFile(settingsPath(), QJsonDocument(m_settings).toJson());
             edited = false;
             if (const int page = m_engraver.pageOf(m_selected); page > 0) {
                 m_page = page;
@@ -443,6 +454,7 @@ private:
     Engraver m_engraver;
     ShareServer m_share;
     PenTool m_pen;
+    QJsonObject m_settings;
     QString m_path;
     std::string m_selected;
     int m_page = 1;
