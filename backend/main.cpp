@@ -153,6 +153,19 @@ public:
         } else if (action == "files") {
             sendFiles();
             return;
+        } else if (action == "deleteScore") {
+            // Into a trash folder rather than gone
+            const QString path = command.value("path").toString();
+            if (path.startsWith(scoresDir() + "/") && QFile::exists(path)) {
+                const QString trash = QDir::homePath() + QStringLiteral("/.local/share/score/trash");
+                QDir().mkpath(trash);
+                const QString target = trash + "/" + QDateTime::currentDateTime().toString("yyyyMMdd-hhmmss ") + QFileInfo(path).fileName();
+                if (!QFile::rename(path, target)) {
+                    sendError(QStringLiteral("Couldn't delete %1").arg(QFileInfo(path).completeBaseName()));
+                }
+            }
+            sendFiles();
+            return;
         } else if (action == "share") {
             QString url;
             if (command.value("on").toBool()) {

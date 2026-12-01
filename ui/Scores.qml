@@ -9,6 +9,13 @@ Rectangle {
     signal open(string path)
     signal create(var options)
     signal quit()
+    signal remove(string path)
+    property bool editingList: false
+    property string confirming: ""
+    property int listPage: 0
+    readonly property int perPage: 6
+    readonly property int listPages: Math.max(1, Math.ceil(files.length / perPage))
+    onFilesChanged: listPage = Math.min(listPage, listPages - 1)
     signal share(bool on)
     property bool sharing: false
     property string shareUrl: ""
@@ -54,31 +61,69 @@ Rectangle {
             width: parent.width
             spacing: 0
             Repeater {
-                model: scores.files.slice(0, 8)
+                model: scores.files.slice(scores.listPage * scores.perPage, (scores.listPage + 1) * scores.perPage)
                 delegate: Rectangle {
                     width: parent.width
                     height: 84
                     color: tap.pressed ? "black" : "white"
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 2; color: "black" }
                     Text {
-                        anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
+                        anchors { left: parent.left; leftMargin: 8; right: date.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
                         text: modelData.title
+                        elide: Text.ElideRight
                         font.pixelSize: 34
                         color: tap.pressed ? "white" : "black"
                     }
                     Text {
-                        anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                        id: date
+                        anchors { right: deleteButton.visible ? deleteButton.left : parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
                         text: modelData.sample ? "Sample" : modelData.modified.replace("T", " ").slice(0, 16)
                         font.pixelSize: 24
                         color: tap.pressed ? "white" : "#555555"
                     }
-                    MouseArea { id: tap; anchors.fill: parent; onClicked: scores.open(modelData.path) }
+                    MouseArea { id: tap; anchors.fill: parent; enabled: !scores.editingList; onClicked: scores.open(modelData.path) }
+                    // Deleting asks again
+                    Chip {
+                        id: deleteButton
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        width: 150
+                        height: 64
+                        visible: scores.editingList && !modelData.sample
+                        text: scores.confirming === modelData.path ? "Sure?" : "Delete"
+                        checked: scores.confirming === modelData.path
+                        onClicked: {
+                            if (scores.confirming === modelData.path) {
+                                scores.confirming = ""
+                                scores.remove(modelData.path)
+                            } else {
+                                scores.confirming = modelData.path
+                            }
+                        }
+                    }
                 }
             }
             Text {
                 visible: scores.files.length === 0
                 text: "No scores yet"
                 font.pixelSize: 30
+            }
+        }
+        Row {
+            spacing: 12
+            visible: scores.files.length > 0
+            Chip { width: 72; text: "‹"; enabled: scores.listPage > 0; onClicked: scores.listPage-- }
+            Text {
+                height: 72
+                verticalAlignment: Text.AlignVCenter
+                text: (scores.listPage + 1) + " / " + scores.listPages
+                font.pixelSize: 26
+            }
+            Chip { width: 72; text: "›"; enabled: scores.listPage < scores.listPages - 1; onClicked: scores.listPage++ }
+            Item { width: 24; height: 1 }
+            Chip {
+                text: scores.editingList ? "Done" : "Edit list"
+                checked: scores.editingList
+                onClicked: { scores.editingList = !scores.editingList; scores.confirming = "" }
             }
         }
 

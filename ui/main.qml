@@ -125,6 +125,7 @@ Rectangle {
         files: root.files
         onOpen: path => root.openScore(path)
         onQuit: root.close()
+        onRemove: path => root.command("deleteScore", { path: path })
         sharing: root.sharing
         shareUrl: root.shareUrl
         onShare: on => root.command("share", { on: on })
