@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(score LANGUAGES CXX)
+project(rescoreable LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -8,15 +8,27 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
-# On the tablet, the backend uses the tablet's own Qt: compiled against the Qt
-# headers of the dev shell (same 6.10 series), linked against the libraries
-# copied by scripts/fetch-sysroot.sh. libstdc++ is linked dynamically like
-# Qt's; the tablet's (GCC 15) is newer than the cross compiler's.
+# On the tablet, the backend uses the tablet's own Qt: compiled against Qt 6
+# headers of the PC (any 6.x up to the tablet's 6.10), linked against the
+# libraries copied by scripts/fetch-sysroot.sh. libstdc++ is linked
+# dynamically like Qt's; the tablet's (GCC 15) is newer than the cross
+# compiler's.
 option(RM_TABLET "Build for the tablet, against its Qt" OFF)
 if(RM_TABLET)
-    set(SYSROOT ${CMAKE_BINARY_DIR}/../sysroot)
+    set(RM_SYSROOT ${CMAKE_SOURCE_DIR}/build-rm/sysroot CACHE PATH "The tablet's Qt libraries (scripts/fetch-sysroot.sh)")
+    set(SYSROOT ${RM_SYSROOT})
     if(NOT EXISTS ${SYSROOT}/libQt6Gui.so.6)
         message(FATAL_ERROR "No tablet Qt libraries in ${SYSROOT}: run scripts/fetch-sysroot.sh")
+    endif()
+    # Qt's headers: QT_HEADERS holds QtCore, QtGui... (the dev shell sets it;
+    # elsewhere, like /usr/include/x86_64-linux-gnu/qt6 on Debian)
+    set(QT_HEADERS "$ENV{QT_HEADERS}" CACHE PATH "Qt 6 headers")
+    set(QT_SVG_HEADERS "$ENV{QT_SVG_HEADERS}" CACHE PATH "Qt SVG headers, if not with the others")
+    if(NOT QT_SVG_HEADERS)
+        set(QT_SVG_HEADERS ${QT_HEADERS})
+    endif()
+    if(NOT EXISTS ${QT_HEADERS}/QtCore/QString OR NOT EXISTS ${QT_SVG_HEADERS}/QtSvg/QSvgRenderer)
+        message(FATAL_ERROR "No Qt 6 headers in QT_HEADERS (${QT_HEADERS}) or QT_SVG_HEADERS (${QT_SVG_HEADERS})")
     endif()
     string(REPLACE "-static-libstdc++" "" CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS}")
     add_link_options(-Wl,--allow-shlib-undefined)
@@ -24,10 +36,10 @@ if(RM_TABLET)
         add_library(Qt6::${module} SHARED IMPORTED)
         set_target_properties(Qt6::${module} PROPERTIES IMPORTED_LOCATION ${SYSROOT}/libQt6${module}.so.6)
     endforeach()
-    set_target_properties(Qt6::Core PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "$ENV{QT_HEADERS};$ENV{QT_HEADERS}/QtCore")
-    set_target_properties(Qt6::Gui PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "$ENV{QT_HEADERS}/QtGui" INTERFACE_LINK_LIBRARIES Qt6::Core)
-    set_target_properties(Qt6::Network PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "$ENV{QT_HEADERS}/QtNetwork" INTERFACE_LINK_LIBRARIES Qt6::Core)
-    set_target_properties(Qt6::Svg PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "$ENV{QT_SVG_HEADERS};$ENV{QT_SVG_HEADERS}/QtSvg" INTERFACE_LINK_LIBRARIES Qt6::Gui)
+    set_target_properties(Qt6::Core PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${QT_HEADERS};${QT_HEADERS}/QtCore")
+    set_target_properties(Qt6::Gui PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${QT_HEADERS}/QtGui" INTERFACE_LINK_LIBRARIES Qt6::Core)
+    set_target_properties(Qt6::Network PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${QT_HEADERS}/QtNetwork" INTERFACE_LINK_LIBRARIES Qt6::Core)
+    set_target_properties(Qt6::Svg PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${QT_SVG_HEADERS};${QT_SVG_HEADERS}/QtSvg" INTERFACE_LINK_LIBRARIES Qt6::Gui)
 else()
     find_package(Qt6 REQUIRED COMPONENTS Core Gui Svg Network)
 endif()
@@ -72,7 +84,7 @@ add_custom_command(
 )
 add_custom_target(resources ALL DEPENDS ${CMAKE_BINARY_DIR}/resources.rcc)
 
-# The AppLoad application directory: cmake --install <build> --prefix dist/score.
+# The AppLoad application directory: cmake --install <build> --prefix dist/rescoreable.
 # Verovio's fonts and glyphs go in backend/verovio, next to the backend.
 install(TARGETS entry DESTINATION backend)
 install(FILES manifest.json icon.png ${CMAKE_BINARY_DIR}/resources.rcc DESTINATION .)

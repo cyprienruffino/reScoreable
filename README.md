@@ -1,67 +1,135 @@
-# Score
+# reScoreable
 
 A music score editor for the reMarkable Paper Pro Move, as an
-[AppLoad](https://github.com/asivery/rm-appload) app (work in progress).
-
-- **Write with the pen**: pick a duration in the palette, touch the staff
-  where the note goes; the eraser end turns notes back into rests. Measures stay full: a note takes the time it needs
-  from what follows, or leaves rests behind, aligned to the beats. The key
-  signature applies by itself; eighths and shorter are beamed by beat.
-- **Fingers select and turn pages**: tap a note to select it, the page's
-  edges to turn. Palette buttons act on the selection: duration, dot, rest,
-  accidentals, tie, chord (add notes to a note), voice 1 or 2, step up or
-  down.
-- **⋯** holds the rest: staccato, accent, tenuto, marcato, fermata, slurs,
-  triplets, chord symbols (built from root, quality and bass), lyrics (typed
-  syllable by syllable), dynamics; inserting, deleting, copying and pasting
-  measures; repeat, double and final barlines; the staff's clef, the key,
-  and transposing the whole score.
-- **Any clef**: treble, bass, piano (grand staff), treble 8vb, alto, tenor.
-- Unlimited undo and redo; tap the title to change it and the composer.
-- **Read** shows the page on the whole screen; tap its right or left part
-  to turn pages.
-- **Files**: scores are [MEI](https://music-encoding.org) files, saved after
-  every edit in `~/.local/share/score/scores`. **PDF** exports the score on
-  A4 into My files. **Share over Wi-Fi** (in the score list) serves a page
-  on the local network for downloading scores as MEI or MuseScore `.mscz`,
-  and adding MEI, MusicXML or MuseScore files.
-
-Engraving is [Verovio](https://www.verovio.org)'s, drawn with the tablet's
-own Qt; the MuseScore converter is `backend/mscz` (see its README for what
-it keeps). An edit takes about 0.2 s on a 16-measure piano score.
+[AppLoad](https://github.com/asivery/rm-appload) app. Write notes with the
+pen, read and edit MuseScore files, export PDFs.
 
 ![Ode to Joy, on the tablet](docs/tablet.png)
 
+- **Write with the pen**: pick a duration in the palette, touch the staff
+  where the note goes; the eraser end turns notes back into rests. Measures
+  stay full: a note takes the time it needs from what follows, or leaves
+  rests behind, aligned to the beats. The key signature applies by itself;
+  eighths and shorter are beamed by beat.
+- **Select** with a finger, or with the pen after turning on the pointer (the
+  first palette button). Palette buttons act on the selection: duration,
+  dot, rest, accidentals, tie, chord (**+♪**: then each pen tap adds a pitch
+  to the selected note), voice 1 or 2, step up or down.
+- **⋯** holds the rest, and shows which are on: staccato, accent, tenuto,
+  marcato, fermata, slurs, triplets, chord symbols (built from root, quality
+  and bass), lyrics (typed syllable by syllable), tempo, text, dynamics;
+  inserting, deleting, copying and pasting measures; repeat, double and final
+  barlines; the staff's clef, the key, and transposing the whole score.
+- **Any clef**: treble, bass, piano (grand staff), treble 8vb, bass 8vb,
+  alto, tenor.
+- **Pages**: swipe left or right, or tap the page's edges. **Read** shows the
+  page on the whole screen; tap its right or left part to turn pages.
+- Unlimited undo and redo; tap the title to change it and the composer.
+- **Files**: scores are [MEI](https://music-encoding.org) files, saved after
+  every edit in `~/.local/share/score/scores`. **Open…** imports MEI,
+  MusicXML and MuseScore files (`.mscz`, `.mscx`, MuseScore 1 to 4) from the
+  tablet. **PDF** exports the score on A4 into My files. **Share over Wi-Fi**
+  (in the score list) serves a page on the local network for downloading
+  scores as MEI or MuseScore `.mscz`, and adding MEI, MusicXML or MuseScore
+  files.
+
+Engraving is [Verovio](https://www.verovio.org)'s, drawn with the tablet's
+own Qt; the MuseScore converter is `backend/mscz` (see its README for what
+it keeps). An edit takes about 0.15 s, even on long scores.
+
+## Installing
+
+You need a Paper Pro Move in developer mode, with
+[xovi](https://github.com/asivery/xovi) and
+[AppLoad](https://github.com/asivery/rm-appload) installed. reScoreable is
+built against the tablet's Qt 6.10 (software 3.2x); it hasn't been tried on
+other models.
+
+1. Download `rescoreable-<version>-aarch64.tar.gz` from the
+   [releases](https://github.com/cyprienruffino/reScoreable/releases).
+2. Copy it to the tablet and unpack it into AppLoad's folder (over USB, the
+   tablet is `10.11.99.1`):
+   ```sh
+   scp rescoreable-*-aarch64.tar.gz root@10.11.99.1:
+   ssh root@10.11.99.1 'tar -xzf rescoreable-*-aarch64.tar.gz -C /home/root/xovi/exthome/appload/'
+   ```
+3. On the tablet, open AppLoad and tap **Reload**, then **reScoreable**.
+
+To update, do the same with the new release, with reScoreable closed.
+
 ## Building
 
-In `nix develop` (the [SDK](https://github.com/cyprienruffino/cyps-remarkable-tools)'s shell, plus Qt SVG):
+The backend is C++ (Verovio, the score model, the converter); the frontend
+is QML, run by AppLoad inside xochitl. The tablet build compiles against Qt
+6 headers from the PC and links against the tablet's own Qt libraries,
+which `scripts/fetch-sysroot.sh` copies from it over ssh; the backend then
+runs on the Qt that xochitl uses.
 
 ```sh
-git submodule update --init
+git clone --recursive https://github.com/cyprienruffino/reScoreable
+cd reScoreable
+```
 
+### With Nix
+
+In `nix develop` (the [SDK](https://github.com/cyprienruffino/cyps-remarkable-tools)'s
+shell, plus Qt SVG):
+
+```sh
 # On a PC
 cmake -B build-pc -G Ninja && cmake --build build-pc
-cmake --install build-pc --prefix dist-pc/score
-QML_XHR_ALLOW_FILE_READ=1 appload-run dist-pc/score
+cmake --install build-pc --prefix dist-pc/rescoreable
+QML_XHR_ALLOW_FILE_READ=1 appload-run dist-pc/rescoreable
 
-# On the tablet
+# For the tablet
 scripts/fetch-sysroot.sh
 cmake -B build-rm/app -G Ninja -DCMAKE_TOOLCHAIN_FILE=$RM_TOOLCHAIN_FILE -DRM_TABLET=ON
 cmake --build build-rm/app
-cmake --install build-rm/app --prefix dist/score
-rm-deploy dist/score
+cmake --install build-rm/app --prefix dist/rescoreable
+rm-deploy dist/rescoreable
 ```
 
-The tablet build compiles against the dev shell's Qt 6.10 headers and links
-against the tablet's own Qt libraries, which `scripts/fetch-sysroot.sh` copies
-from it; the backend then runs on the Qt that xochitl uses.
+### Without Nix
+
+You need an aarch64 cross compiler (GCC 13 or newer), CMake, Ninja, and Qt 6
+(up to 6.10) with Qt SVG for the headers and `rcc`. On Debian 13 or Ubuntu
+24.04:
+
+```sh
+sudo apt install g++-aarch64-linux-gnu cmake ninja-build qt6-base-dev qt6-base-dev-tools qt6-svg-dev
+```
+
+Then, with the tablet reachable over ssh as `root@10.11.99.1`:
+
+```sh
+scripts/fetch-sysroot.sh root@10.11.99.1
+cmake -B build-rm/app -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/aarch64-linux-gnu.cmake -DRM_TABLET=ON \
+    -DQT_HEADERS=/usr/include/x86_64-linux-gnu/qt6 -DRCC_EXECUTABLE=/usr/lib/qt6/libexec/rcc
+cmake --build build-rm/app
+cmake --install build-rm/app --prefix dist/rescoreable
+scp -r dist/rescoreable root@10.11.99.1:/home/root/xovi/exthome/appload/
+```
+
+and tap **Reload** in AppLoad. Elsewhere:
+
+- `QT_HEADERS` is the folder holding `QtCore`, `QtGui`… (`qmake6 -query
+  QT_INSTALL_HEADERS` tells it). If Qt SVG's headers are in another folder,
+  add `-DQT_SVG_HEADERS=…`.
+- `rcc` is in Qt's `libexec` folder (`qmake6 -query QT_INSTALL_LIBEXECS`).
+- Another cross compiler: `-DRM_CROSS_PREFIX=aarch64-none-linux-gnu-` for
+  `aarch64-none-linux-gnu-g++`, for instance.
+
+The tests run on a PC: `cmake -B build-pc -G Ninja && cmake --build build-pc
+&& ctest --test-dir build-pc` (needs Qt 6 with Qt SVG for the PC).
 
 ## How it works
 
-- `backend/engraver.cpp`: Verovio lays the score out in pages of the screen's
-  size and renders them as SVG, which Qt's SVG renderer draws into page images
-  and into PDFs. Qt's renderer only handles SVG Tiny, so the SVG is adapted
-  first (nested `<svg>` and `<tspan>`s).
+- `backend/engraver.cpp`: Verovio lays the score out in pages of the
+  screen's size and renders them as SVG, which Qt's SVG renderer draws into
+  page images and into PDFs. Qt's renderer only handles SVG Tiny, so the SVG
+  is adapted first (nested `<svg>` and `<tspan>`s). After an edit, only the
+  page being edited is engraved, with the layout's line breaks, while the
+  whole score is laid out again on another core.
 - `backend/main.cpp`: the AppLoad backend. Pages and the positions of their
   notes are written to `/tmp/score`.
 - `ui/main.qml`: the frontend.
@@ -69,7 +137,11 @@ from it; the backend then runs on the Qt that xochitl uses.
 - `backend/share.cpp`: the Wi-Fi page.
 - `backend/mscz/`: MEI ↔ MuseScore conversion.
 - `spike/`: the Verovio benchmark that checked it's fast enough on the tablet.
-- Tests: `ctest` in `build-pc` (the score model, the MuseScore converter);
-  `build-pc/render` renders an MEI file like the app does.
+- Tests: `ctest` in `build-pc` (the score model, page layouts, the MuseScore
+  converter); `build-pc/render` renders an MEI file like the app does.
 
-Verovio is LGPL-3.0; this app is GPL-3.0.
+## License
+
+GPL-3.0 (see `LICENSE`). Verovio, in `third_party/verovio`, is LGPL-3.0.
+Some converter tests use files from [MuseScore](https://github.com/musescore/MuseScore)'s
+own tests (GPL-3.0); `tests/mscz/musescore/files.txt` lists them.

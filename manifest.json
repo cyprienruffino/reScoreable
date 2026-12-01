@@ -1,6 +1,6 @@
 {
-    "id": "score",
-    "name": "Score",
+    "id": "rescoreable",
+    "name": "reScoreable",
     "entry": "/ui/main.qml",
     "loadsBackend": true,
     "canHaveMultipleFrontends": false,
