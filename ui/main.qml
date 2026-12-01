@@ -30,6 +30,7 @@ Rectangle {
     // What's on the current page: {elements, staves}
     property var layout: ({ elements: [], staves: [] })
     property string status: ""
+    property bool exporting: false // a PDF, until it's in My files
     property bool sharing: false
     property string shareUrl: ""
 
@@ -105,6 +106,10 @@ Rectangle {
                 break
             case root.msgError:
                 root.status = message.message
+                if (root.exporting) {
+                    root.exporting = false
+                    toast.show(message.message)
+                }
                 break
             case root.msgFolder:
                 browser.show(message)
@@ -120,8 +125,16 @@ Rectangle {
 
     Library {
         id: library
-        onImported: (documentId, name) => root.status = "Exported to My files: " + name
-        onFailed: path => root.status = "Couldn't add the PDF to My files"
+        onImported: (documentId, name) => {
+            root.status = ""
+            root.exporting = false
+            toast.show("PDF saved to My files:\n" + name)
+        }
+        onFailed: path => {
+            root.status = ""
+            root.exporting = false
+            toast.show("Couldn't add the PDF to My files")
+        }
     }
 
     Scores {
@@ -173,7 +186,46 @@ Rectangle {
         }
         onExportPdf: {
             root.status = "Exporting…"
+            root.exporting = true
             root.command("exportPdf")
+        }
+    }
+
+    // A short message over everything, such as when a PDF is saved; it goes
+    // away by itself, or when tapped
+    Rectangle {
+        id: toast
+        z: 20
+        visible: false
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 80, toastText.implicitWidth + 64)
+        height: toastText.implicitHeight + 48
+        radius: 12
+        color: "white"
+        border { color: "black"; width: 3 }
+
+        function show(text) {
+            toastText.text = text
+            visible = true
+            toastTimer.restart()
+        }
+
+        Text {
+            id: toastText
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, toast.parent.width - 144)
+            wrapMode: Text.Wrap
+            horizontalAlignment: Text.AlignHCenter
+            font.pixelSize: 30
+        }
+        Timer {
+            id: toastTimer
+            interval: 3000
+            onTriggered: toast.visible = false
+        }
+        MouseArea {
+            anchors.fill: parent
+            onClicked: toast.visible = false
         }
     }
 }
