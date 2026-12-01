@@ -19,7 +19,7 @@ endif()
 set(MSCZ_VEROVIO ${CMAKE_CURRENT_LIST_DIR}/../../third_party/verovio)
 
 add_library(mscz STATIC
-    api.cpp common.cpp mei_read.cpp mei_write.cpp mscx_read.cpp mscx_write.cpp zip.cpp)
+    api.cpp common.cpp mei_read.cpp mei_write.cpp mscx_read.cpp mscx_read114.cpp mscx_write.cpp zip.cpp)
 target_include_directories(mscz PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 target_compile_features(mscz PUBLIC cxx_std_20)
 set_target_properties(mscz PROPERTIES POSITION_INDEPENDENT_CODE ON)

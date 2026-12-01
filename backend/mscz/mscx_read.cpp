@@ -69,6 +69,12 @@ void richText(const pugi::xml_node &n, std::string *out)
                     *out += ".";
                 else if (s == "space")
                     *out += " ";
+                else if (s == "accidentalSharp")
+                    *out += "\xE2\x99\xAF";
+                else if (s == "accidentalFlat")
+                    *out += "\xE2\x99\xAD";
+                else if (s == "accidentalNatural")
+                    *out += "\xE2\x99\xAE";
             } else {
                 richText(c, out);
             }
@@ -206,8 +212,10 @@ struct Reader {
             int first = int(staves.size());
             pugi::xml_node ins = part.child("Instrument");
             std::string longName, shortName;
-            richText(ins.child("longName"), &longName);
-            richText(ins.child("shortName"), &shortName);
+            // (newer files: in <InstrumentLabel>)
+            pugi::xml_node names = ins.child("InstrumentLabel") ? ins.child("InstrumentLabel") : ins;
+            richText(names.child("longName"), &longName);
+            richText(names.child("shortName"), &shortName);
             int k = 0;
             bool hasBrace = false;
             for (pugi::xml_node st : part.children("Staff")) {
@@ -810,6 +818,8 @@ struct Reader {
         for (Measure &m : score->measures) {
             if (m.key) key = *m.key;
             for (StaffMeasure &sm : m.staves) {
+                // no accidentals on percussion staves
+                if (sm.n >= 1 && sm.n <= int(score->staffDefs.size()) && score->staffDefs[sm.n - 1].clef.shape == 'P') continue;
                 std::map<std::pair<int, int>, int> mem;
                 // all layers share accidentals in a measure; walk by onset
                 std::vector<std::pair<Frac, Note *>> notes;
@@ -824,7 +834,7 @@ struct Reader {
                         mem[{n->step, n->oct}] = n->alter;
                         continue;
                     }
-                    if (n->alter != current) n->accid = alterAccid(n->alter);
+                    if (n->accid.empty() && n->alter != current) n->accid = alterAccid(n->alter);
                     mem[{n->step, n->oct}] = n->alter;
                 }
             }
@@ -848,8 +858,16 @@ bool readMscx(const std::string &mscx, Score *score, Warnings *w, std::string *e
         return false;
     }
     double version = root.attribute("version").as_double(0);
-    if (version < 3.0) w->add("MuseScore files older than 3.0 may not convert well");
     pugi::xml_node sc = root.child("Score");
+    // MuseScore 1: no <Score>, and only the accidentals the user set are written
+    pugi::xml_document upgraded;
+    bool old = !sc && (root.child("Part") || root.child("Staff"));
+    if (old) {
+        if (!upgradeMscx114(root, &upgraded, w, error)) return false;
+        sc = upgraded.child("museScore").child("Score");
+    } else if (version < 3.0) {
+        w->add("MuseScore files older than 3.0 may not convert well");
+    }
     if (!sc) {
         *error = "MuseScore file without a score";
         return false;
@@ -915,7 +933,7 @@ bool readMscx(const std::string &mscx, Score *score, Warnings *w, std::string *e
     }
     computeTiming(*score);
     r.resolve();
-    if (!r.hasAccidentals) r.inferAccidentals();
+    if (!r.hasAccidentals || old) r.inferAccidentals();
     return true;
 }
 

@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.1">
+  <meiHead>
+    <fileDesc>
+      <titleStmt>
+        <title>Lead Sheet</title>
+        <respStmt>
+          <persName role="composer">A. Composer</persName>
+        </respStmt>
+      </titleStmt>
+      <pubStmt />
+    </fileDesc>
+  </meiHead>
+  <music>
+    <body>
+      <mdiv>
+        <score>
+          <scoreDef keysig="1f" meter.count="3" meter.unit="4">
+            <staffGrp>
+              <staffDef n="1" lines="5" clef.shape="G" clef.line="2">
+                <label>Voice</label>
+              </staffDef>
+              <staffGrp symbol="brace" bar.thru="false">
+                <staffDef n="2" lines="5" clef.shape="G" clef.line="2" />
+                <staffDef n="3" lines="5" clef.shape="F" clef.line="4" />
+              </staffGrp>
+            </staffGrp>
+          </scoreDef>
+          <section>
+            <measure xml:id="m1" n="0" metcon="false">
+              <staff n="1">
+                <layer n="1">
+                  <note dur="4" xml:id="n2" pname="c" oct="4">
+                    <verse n="1">
+                      <syl wordpos="i" con="d">Hel</syl>
+                    </verse>
+                  </note>
+                </layer>
+              </staff>
+              <staff n="2">
+                <layer n="1">
+                  <rest xml:id="r26" dur="4" />
+                </layer>
+              </staff>
+              <staff n="3">
+                <layer n="1">
+                  <rest xml:id="r45" dur="4" />
+                </layer>
+              </staff>
+              <tempo staff="1" startid="#n2" mm="90" mm.unit="4">♩ = 90</tempo>
+            </measure>
+            <measure xml:id="m2" n="1">
+              <staff n="1">
+                <layer n="1">
+                  <note dur="2" xml:id="n4" pname="f" oct="4">
+                    <verse n="1">
+                      <syl wordpos="t">lo</syl>
+                    </verse>
+                  </note>
+                  <note dur="4" xml:id="n6" pname="g" oct="4" tie="i" />
+                </layer>
+              </staff>
+              <staff n="2">
+                <layer n="1">
+                  <chord xml:id="c27" dur="2">
+                    <note xml:id="n28" pname="a" oct="3" />
+                    <note xml:id="n29" pname="c" oct="4" />
+                    <note xml:id="n30" pname="f" oct="4" />
+                  </chord>
+                  <chord xml:id="c31" dur="4">
+                    <note xml:id="n32" pname="b" oct="3" accid.ges="f" />
+                    <note xml:id="n33" pname="e" oct="4" tie="i" />
+                  </chord>
+                </layer>
+                <layer n="2">
+                  <note dur="4" xml:id="n35" pname="f" oct="3" />
+                  <note dur="2" xml:id="n37" pname="g" oct="3" />
+                </layer>
+              </staff>
+              <staff n="3">
+                <layer n="1">
+                  <note dur="2" xml:id="n47" pname="f" oct="2" />
+                  <note dur="4" xml:id="n49" pname="c" oct="2" />
+                </layer>
+              </staff>
+              <harm staff="1" startid="#n4">FMaj7</harm>
+              <harm staff="1" startid="#n6">G7/A</harm>
+              <slur staff="1" startid="#n4" endid="#n6" />
+            </measure>
+            <measure xml:id="m3" n="2">
+              <staff n="1">
+                <layer n="1">
+                  <note dur="4" xml:id="n8" pname="g" oct="4" tie="t" />
+                  <tuplet num="3" numbase="2">
+                    <beam>
+                      <note dur="8" xml:id="n10" pname="a" oct="4" />
+                      <note dur="8" xml:id="n12" pname="b" oct="4" accid.ges="f" />
+                      <note dur="8" xml:id="n14" pname="b" oct="4" accid="n" />
+                    </beam>
+                  </tuplet>
+                  <rest xml:id="r15" dur="4" />
+                </layer>
+              </staff>
+              <staff n="2">
+                <layer n="1">
+                  <chord xml:id="c38" dur="2" dots="1">
+                    <note xml:id="n39" pname="b" oct="3" accid.ges="f" />
+                    <note xml:id="n40" pname="e" oct="4" tie="t" />
+                  </chord>
+                </layer>
+              </staff>
+              <staff n="3">
+                <layer n="1">
+                  <note dur="2" xml:id="n51" pname="g" oct="2" />
+                  <note dur="4" xml:id="n53" pname="c" oct="3" />
+                </layer>
+              </staff>
+              <dynam staff="1" startid="#n8">mf</dynam>
+            </measure>
+            <measure xml:id="m4" n="3" right="dbl">
+              <staff n="1">
+                <layer n="1">
+                  <note dur="4" dots="1" xml:id="n17" pname="c" oct="5" />
+                  <note dur="8" xml:id="n19" pname="b" oct="4" accid.ges="f" />
+                  <note dur="4" xml:id="n21" pname="a" oct="4" />
+                </layer>
+              </staff>
+              <staff n="2">
+                <layer n="1">
+                  <mRest xml:id="r41" />
+                </layer>
+              </staff>
+              <staff n="3">
+                <layer n="1">
+                  <clef shape="G" line="2" />
+                  <note dur="4" xml:id="n55" pname="f" oct="4" />
+                  <note dur="4" xml:id="n57" pname="e" oct="4" />
+                  <clef shape="F" line="4" />
+                  <note dur="4" xml:id="n59" pname="f" oct="3" />
+                </layer>
+              </staff>
+              <dir staff="1" place="above" startid="#n17">B</dir>
+              <harm staff="1" startid="#n17">Em7</harm>
+              <fermata staff="1" startid="#n21" />
+            </measure>
+            <scoreDef keysig="2s" meter.count="4" meter.unit="4" meter.sym="common" />
+            <measure xml:id="m5" n="4" right="end">
+              <staff n="1">
+                <layer n="1">
+                  <note dur="2" xml:id="n23" pname="f" oct="4" accid.ges="s" />
+                  <note dur="2" xml:id="n25" pname="d" oct="4" />
+                </layer>
+              </staff>
+              <staff n="2">
+                <layer n="1">
+                  <chord xml:id="c42" dur="1">
+                    <note xml:id="n43" pname="d" oct="4" />
+                    <note xml:id="n44" pname="f" oct="4" accid.ges="s" />
+                  </chord>
+                </layer>
+              </staff>
+              <staff n="3">
+                <layer n="1">
+                  <note dur="1" xml:id="n61" pname="d" oct="2" />
+                </layer>
+              </staff>
+              <slur staff="1" startid="#n23" endid="#n25" />
+            </measure>
+          </section>
+        </score>
+      </mdiv>
+    </body>
+  </music>
+</mei>

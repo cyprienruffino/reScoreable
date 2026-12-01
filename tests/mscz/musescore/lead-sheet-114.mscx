@@ -1,0 +1,515 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="1.14">
+  <programVersion>1.3</programVersion>
+  <programRevision>5702</programRevision>
+  <Spatium>1.764</Spatium>
+  <Division>480</Division>
+  <Style>
+    <chordDescriptionFile>stdchords.xml</chordDescriptionFile>
+    <concertPitch>1</concertPitch>
+    </Style>
+  <siglist>
+    <sig tick="0">
+      <nom>1</nom>
+      <denom>4</denom>
+      <nom2>3</nom2>
+      <denom2>4</denom2>
+      </sig>
+    <sig tick="480">
+      <nom>3</nom>
+      <denom>4</denom>
+      </sig>
+    <sig tick="4800">
+      <nom>4</nom>
+      <denom>4</denom>
+      </sig>
+    </siglist>
+  <tempolist fix="2">
+    <tempo tick="0">1.5</tempo>
+    </tempolist>
+  <Part>
+    <Staff>
+      <cleflist>
+        <clef tick="0" idx="0"/>
+        </cleflist>
+      <keylist>
+        <key tick="0" idx="-1"/>
+        <key tick="4800" idx="2"/>
+        </keylist>
+      <bracket type="-1" span="1"/>
+      </Staff>
+    <name>
+      <style>9</style>
+      <subtype>InstrumentLong</subtype>
+      <html-data>
+<html><head><meta name="qrichtext" content="1" /><meta http-equiv="Content-Type" content="text/html; charset=utf-8" /><style type="text/css">
+p, li { white-space: pre-wrap; }
+</style></head><body style=" font-family:'Times New Roman'; font-size:12pt; font-weight:400; font-style:normal;">
+<p style=" margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;">Voice</p></body></html>
+        </html-data>
+      </name>
+    <Instrument>
+      <trackName>Voice</trackName>
+      <Channel>
+        <program value="52"/>
+        </Channel>
+      </Instrument>
+    </Part>
+  <Part>
+    <Staff>
+      <cleflist>
+        <clef tick="0" idx="0"/>
+        </cleflist>
+      <keylist>
+        <key tick="0" idx="-1"/>
+        <key tick="4800" idx="2"/>
+        </keylist>
+      <bracket type="1" span="2"/>
+      </Staff>
+    <Staff>
+      <cleflist>
+        <clef tick="0" idx="4"/>
+        <clef tick="3360" idx="0"/>
+        <clef tick="4320" idx="4"/>
+        </cleflist>
+      <keylist>
+        <key tick="0" idx="-1"/>
+        <key tick="4800" idx="2"/>
+        </keylist>
+      </Staff>
+    <Instrument>
+      <trackName>Piano</trackName>
+      <Channel>
+        <program value="0"/>
+        </Channel>
+      </Instrument>
+    </Part>
+  <Slur id="1">
+    </Slur>
+  <Slur id="2">
+    </Slur>
+  <Staff id="1">
+    <VBox>
+      <height>10</height>
+      <Text>
+        <style>2</style>
+        <subtype>Title</subtype>
+        <html-data>
+<html><head><meta name="qrichtext" content="1" /><meta http-equiv="Content-Type" content="text/html; charset=utf-8" /><style type="text/css">
+p, li { white-space: pre-wrap; }
+</style></head><body style=" font-family:'Times New Roman'; font-size:24pt; font-weight:400; font-style:normal;">
+<p align="center" style=" margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;"><span style=" font-size:28pt;">Lead Sheet</span></p></body></html>
+          </html-data>
+        </Text>
+      <Text>
+        <style>4</style>
+        <subtype>Composer</subtype>
+        <html-data>
+<html><head><meta name="qrichtext" content="1" /><meta http-equiv="Content-Type" content="text/html; charset=utf-8" /><style type="text/css">
+p, li { white-space: pre-wrap; }
+</style></head><body style=" font-family:'Times New Roman'; font-size:12pt; font-weight:400; font-style:normal;">
+<p align="right" style=" margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;"><span style=" font-style:italic;">A. Composer</span></p>
+<p align="right" style="-qt-paragraph-type:empty; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;"><br /></p></body></html>
+          </html-data>
+        </Text>
+      </VBox>
+    <Measure number="1">
+      <irregular/>
+      <Tempo>
+        <tempo>1.5</tempo>
+        <style>14</style>
+        <subtype>Tempo</subtype>
+        <systemFlag>1</systemFlag>
+        <html-data>
+<html><head><meta name="qrichtext" content="1" /><meta http-equiv="Content-Type" content="text/html; charset=utf-8" /><style type="text/css">
+p, li { white-space: pre-wrap; }
+</style></head><body style=" font-family:'Times New Roman'; font-size:12pt; font-weight:600; font-style:normal;">
+<p style=" margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;"><span style=" font-family:'MScore1';"></span> = 90</p></body></html>
+          </html-data>
+        </Tempo>
+      <KeySig>
+        <subtype>15</subtype>
+        </KeySig>
+      <TimeSig>
+        <den>4</den>
+        <nom1>3</nom1>
+        </TimeSig>
+      <Chord>
+        <durationType>quarter</durationType>
+        <Lyrics>
+          <style>6</style>
+          <syllabic>begin</syllabic>
+          <html-data>
+<html><head><meta name="qrichtext" content="1" /><meta http-equiv="Content-Type" content="text/html; charset=utf-8" /><style type="text/css">
+p, li { white-space: pre-wrap; }
+</style></head><body style=" font-family:'Times New Roman'; font-size:11pt; font-weight:400; font-style:normal;">
+<p style=" margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;">Hel</p></body></html>
+            </html-data>
+          </Lyrics>
+        <Note>
+          <pitch>60</pitch>
+          <tpc>14</tpc>
+          </Note>
+        </Chord>
+      </Measure>
+    <Measure number="1">
+      <Harmony>
+        <root>13</root>
+        <extension>6</extension>
+        </Harmony>
+      <Harmony>
+        <root>15</root>
+        <extension>64</extension>
+        <base>17</base>
+        <tick>1440</tick>
+        </Harmony>
+      <Chord>
+        <tick>480</tick>
+        <durationType>half</durationType>
+        <Slur type="start" number="1"/>
+        <Lyrics>
+          <style>6</style>
+          <syllabic>end</syllabic>
+          <html-data>
+<html><head><meta name="qrichtext" content="1" /><meta http-equiv="Content-Type" content="text/html; charset=utf-8" /><style type="text/css">
+p, li { white-space: pre-wrap; }
+</style></head><body style=" font-family:'Times New Roman'; font-size:11pt; font-weight:400; font-style:normal;">
+<p style=" margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;">lo</p></body></html>
+            </html-data>
+          </Lyrics>
+        <Note>
+          <pitch>65</pitch>
+          <tpc>13</tpc>
+          </Note>
+        </Chord>
+      <Chord>
+        <durationType>quarter</durationType>
+        <Slur type="stop" number="1"/>
+        <Note>
+          <pitch>67</pitch>
+          <tpc>15</tpc>
+          <Tie>
+            </Tie>
+          </Note>
+        </Chord>
+      </Measure>
+    <Measure number="2">
+      <Dynamic>
+        <style>12</style>
+        <subtype>mf</subtype>
+        </Dynamic>
+      <Tuplet id="1">
+        <normalNotes>2</normalNotes>
+        <actualNotes>3</actualNotes>
+        <baseNote>eighth</baseNote>
+        </Tuplet>
+      <Chord>
+        <durationType>quarter</durationType>
+        <Note>
+          <pitch>67</pitch>
+          <tpc>15</tpc>
+          </Note>
+        </Chord>
+      <Chord>
+        <Tuplet>1</Tuplet>
+        <durationType>eighth</durationType>
+        <Note>
+          <pitch>69</pitch>
+          <tpc>17</tpc>
+          </Note>
+        </Chord>
+      <Chord>
+        <Tuplet>1</Tuplet>
+        <durationType>eighth</durationType>
+        <Note>
+          <pitch>70</pitch>
+          <tpc>12</tpc>
+          </Note>
+        </Chord>
+      <Chord>
+        <Tuplet>1</Tuplet>
+        <durationType>eighth</durationType>
+        <Note>
+          <pitch>71</pitch>
+          <tpc>19</tpc>
+          <Accidental>
+            <subtype>natural</subtype>
+            </Accidental>
+          </Note>
+        </Chord>
+      <Rest>
+        <durationType>quarter</durationType>
+        </Rest>
+      </Measure>
+    <Measure number="3">
+      <Text>
+        <style>25</style>
+        <subtype>RehearsalMark</subtype>
+        <html-data>
+<html><head><meta name="qrichtext" content="1" /><meta http-equiv="Content-Type" content="text/html; charset=utf-8" /><style type="text/css">
+p, li { white-space: pre-wrap; }
+</style></head><body style=" font-family:'Times New Roman'; font-size:12pt; font-weight:600; font-style:normal;">
+<p align="center" style=" margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;">B</p></body></html>
+          </html-data>
+        </Text>
+      <Harmony>
+        <root>18</root>
+        <extension>19</extension>
+        </Harmony>
+      <Chord>
+        <dots>1</dots>
+        <durationType>quarter</durationType>
+        <Note>
+          <pitch>72</pitch>
+          <tpc>14</tpc>
+          </Note>
+        </Chord>
+      <Chord>
+        <durationType>eighth</durationType>
+        <Note>
+          <pitch>70</pitch>
+          <tpc>12</tpc>
+          </Note>
+        </Chord>
+      <Chord>
+        <durationType>quarter</durationType>
+        <Articulation>
+          <subtype>ufermata</subtype>
+          </Articulation>
+        <Note>
+          <pitch>69</pitch>
+          <tpc>17</tpc>
+          </Note>
+        </Chord>
+      <BarLine>
+        <subtype>1</subtype>
+        </BarLine>
+      </Measure>
+    <Measure number="4">
+      <KeySig>
+        <subtype>2</subtype>
+        </KeySig>
+      <TimeSig>
+        <subtype>1073742084</subtype>
+        <den>4</den>
+        <nom1>4</nom1>
+        </TimeSig>
+      <Chord>
+        <durationType>half</durationType>
+        <Slur type="start" number="2"/>
+        <Note>
+          <pitch>66</pitch>
+          <tpc>20</tpc>
+          </Note>
+        </Chord>
+      <Chord>
+        <durationType>half</durationType>
+        <Slur type="stop" number="2"/>
+        <Note>
+          <pitch>62</pitch>
+          <tpc>16</tpc>
+          </Note>
+        </Chord>
+      <BarLine>
+        <subtype>5</subtype>
+        </BarLine>
+      </Measure>
+    </Staff>
+  <Staff id="2">
+    <Measure number="1">
+      <irregular/>
+      <KeySig>
+        <subtype>15</subtype>
+        </KeySig>
+      <TimeSig>
+        <den>4</den>
+        <nom1>3</nom1>
+        </TimeSig>
+      <Rest>
+        <durationType>quarter</durationType>
+        </Rest>
+      </Measure>
+    <Measure number="1">
+      <Chord>
+        <durationType>half</durationType>
+        <Note>
+          <pitch>57</pitch>
+          <tpc>17</tpc>
+          </Note>
+        <Note>
+          <pitch>60</pitch>
+          <tpc>14</tpc>
+          </Note>
+        <Note>
+          <pitch>65</pitch>
+          <tpc>13</tpc>
+          </Note>
+        </Chord>
+      <Chord>
+        <durationType>quarter</durationType>
+        <Note>
+          <pitch>58</pitch>
+          <tpc>12</tpc>
+          </Note>
+        <Note>
+          <pitch>64</pitch>
+          <tpc>18</tpc>
+          <Tie>
+            </Tie>
+          </Note>
+        </Chord>
+      <Chord>
+        <track>5</track>
+        <tick>480</tick>
+        <durationType>quarter</durationType>
+        <Note>
+          <track>5</track>
+          <pitch>53</pitch>
+          <tpc>13</tpc>
+          </Note>
+        </Chord>
+      <Chord>
+        <track>5</track>
+        <durationType>half</durationType>
+        <Note>
+          <track>5</track>
+          <pitch>55</pitch>
+          <tpc>15</tpc>
+          </Note>
+        </Chord>
+      </Measure>
+    <Measure number="2">
+      <Chord>
+        <dots>1</dots>
+        <durationType>half</durationType>
+        <Note>
+          <pitch>58</pitch>
+          <tpc>12</tpc>
+          </Note>
+        <Note>
+          <pitch>64</pitch>
+          <tpc>18</tpc>
+          </Note>
+        </Chord>
+      </Measure>
+    <Measure number="3">
+      <Rest>
+        <durationType>measure</durationType>
+        </Rest>
+      </Measure>
+    <Measure number="4">
+      <KeySig>
+        <subtype>2</subtype>
+        </KeySig>
+      <TimeSig>
+        <subtype>1073742084</subtype>
+        <den>4</den>
+        <nom1>4</nom1>
+        </TimeSig>
+      <Chord>
+        <durationType>whole</durationType>
+        <Note>
+          <pitch>62</pitch>
+          <tpc>16</tpc>
+          </Note>
+        <Note>
+          <pitch>66</pitch>
+          <tpc>20</tpc>
+          </Note>
+        </Chord>
+      </Measure>
+    </Staff>
+  <Staff id="3">
+    <Measure number="1">
+      <irregular/>
+      <KeySig>
+        <subtype>15</subtype>
+        </KeySig>
+      <TimeSig>
+        <den>4</den>
+        <nom1>3</nom1>
+        </TimeSig>
+      <Rest>
+        <durationType>quarter</durationType>
+        </Rest>
+      </Measure>
+    <Measure number="1">
+      <Chord>
+        <durationType>half</durationType>
+        <Note>
+          <pitch>41</pitch>
+          <tpc>13</tpc>
+          </Note>
+        </Chord>
+      <Chord>
+        <durationType>quarter</durationType>
+        <Note>
+          <pitch>36</pitch>
+          <tpc>14</tpc>
+          </Note>
+        </Chord>
+      </Measure>
+    <Measure number="2">
+      <Chord>
+        <durationType>half</durationType>
+        <Note>
+          <pitch>43</pitch>
+          <tpc>15</tpc>
+          </Note>
+        </Chord>
+      <Chord>
+        <durationType>quarter</durationType>
+        <Note>
+          <pitch>48</pitch>
+          <tpc>14</tpc>
+          </Note>
+        </Chord>
+      <Clef>
+        <subtype>0</subtype>
+        </Clef>
+      </Measure>
+    <Measure number="3">
+      <Chord>
+        <durationType>quarter</durationType>
+        <Note>
+          <pitch>65</pitch>
+          <tpc>13</tpc>
+          </Note>
+        </Chord>
+      <Chord>
+        <durationType>quarter</durationType>
+        <Note>
+          <pitch>64</pitch>
+          <tpc>18</tpc>
+          </Note>
+        </Chord>
+      <Clef>
+        <subtype>4</subtype>
+        </Clef>
+      <Chord>
+        <durationType>quarter</durationType>
+        <Note>
+          <pitch>53</pitch>
+          <tpc>13</tpc>
+          </Note>
+        </Chord>
+      </Measure>
+    <Measure number="4">
+      <KeySig>
+        <subtype>2</subtype>
+        </KeySig>
+      <TimeSig>
+        <subtype>1073742084</subtype>
+        <den>4</den>
+        <nom1>4</nom1>
+        </TimeSig>
+      <Chord>
+        <durationType>whole</durationType>
+        <Note>
+          <pitch>38</pitch>
+          <tpc>16</tpc>
+          </Note>
+        </Chord>
+      </Measure>
+    </Staff>
+  </museScore>

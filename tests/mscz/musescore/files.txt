@@ -11,3 +11,18 @@ lv-ties.mscz
 dynamics2ndVoice.mscz
 harmony-1.mscx
 lyrics-1.mscx
+# MuseScore 1.x (1.14). Ours, then MuseScore's src/engraving/tests/compat114_data
+# (v4.6.0), with MuseScore's own conversion (-ref) where it reads the same
+lead-sheet-114.mscx tests/mscz/lead-sheet-114.mei
+compat114-clefs.mscx compat114-clefs-ref.mscx
+compat114-keysig.mscx compat114-keysig-ref.mscx
+compat114-notes.mscx compat114-notes-ref.mscx
+compat114-title.mscx compat114-title-ref.mscx
+compat114-markers.mscx compat114-markers-ref.mscx
+compat114-clef_missing_first.mscx compat114-clef_missing_first-ref.mscx
+compat114-text_mscore1_symbols.mscx compat114-text_mscore1_symbols-ref.mscx
+# (MuseScore misplaces nested tuplets, loses the slurs, reads "Bo" as Bdim)
+compat114-tuplets.mscx
+compat114-slurs.mscx
+compat114-chord_symbol.mscx
+compat114-accidentals.mscx

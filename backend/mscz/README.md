@@ -23,6 +23,8 @@ What can't be converted is dropped, with one warning per kind of thing in
 - `model.h`: the score model both formats are read into; `common.cpp`: shared helpers
 - `mei_read.cpp`, `mei_write.cpp`: MEI <-> model
 - `mscx_read.cpp`, `mscx_write.cpp`: MuseScore <-> model
+- `mscx_read114.cpp`: MuseScore 1.x files, rewritten in the layout of newer
+  files for `mscx_read.cpp`
 - `zip.cpp`: the `.mscz` container (deflate via miniz)
 - `deps.cpp`: pugixml and miniz for standalone builds only; in the app they
   come from the `verovio` library (compiling them twice would define their
@@ -65,12 +67,51 @@ What can't be converted is dropped, with one warning per kind of thing in
 | `artic` stacc, acc, ten, marc, stacciss, spicc, ten-stacc, acc-stacc, marc-stacc, acc-soft, upbow, dnbow, harm, snap, stop, open | Articulation |
 | measure `right` end/dbl/rptend/rptboth/dashed/dotted/heavy/dblheavy/invis, `left` rptstart | BarLine, startRepeat/endRepeat |
 
-Reading MuseScore files (4.x, 3.x, and the first voice of 2.x) maps the same
-things back. MEI is
+Reading MuseScore files (4.x, 3.x, the first voice of 2.x, and 1.x) maps the
+same things back. MEI is
 written in the editor's style: `keysig`, `meter.count`/`meter.unit`, `accid`
 for displayed accidentals and `accid.ges` for the others, `@tie`, controls
 with `startid` and `tstamp`. Since Verovio doesn't beam automatically, beams
 are added by beat (quarter notes in x/4, dotted quarters in compound meters).
+
+### MuseScore 1.x
+
+`<museScore version="1.14">` (MuseScore 1.3) has no `<Score>`: parts and
+staves are children of `<museScore>`, and a measure lists the elements of all
+its voices, placed by `<tick>` (in `<Division>` ticks per quarter) and
+`<track>` (staff * 4 + voice). `mscx_read114.cpp` sorts them into `<voice>`s
+and translates the old encodings, following MuseScore's own reader
+(`src/engraving/rw/read114/read114.cpp`):
+
+- measure lengths from `<siglist>` (actual `nom`/`denom`; a pickup has a
+  shorter one), the displayed meter from `TimeSig` `nom1..4`/`den` (common and
+  cut time from `subtype`); `<irregular/>` measures are left out of the numbering
+- clefs by number (`cleflist` `idx`, `Clef` `subtype`), keys from `keylist` and
+  `KeySig` `subtype` (its low 4 bits, signed)
+- `Chord`/`Rest` `durationType`, `dots`, measure rests, grace notes, tuplets
+  (`Tuplet` ids, nested ones through their parent id), two-chord tremolos
+  (half length each; the tremolo itself is dropped)
+- only the accidentals the user set are written (`Accidental`,
+  `userAccidental`): the others are worked out from the key and the measure
+  (none on percussion staves)
+- `Tie` in a note: to the same pitch in the voice's next chord; slurs from the
+  chords' `<Slur type="start|stop" number>`
+- `Harmony` `root`/`base` tpc and `extension` (an id of MuseScore's chord list,
+  `chords.xml`), or its text; `Dynamic` `subtype`; `Tempo` (`tempo` in beats
+  per second); rehearsal marks and staff text
+- rich text (`html-data`: Qt HTML) as plain text, the MScore fonts' note and
+  accidental symbols as characters; title, subtitle, composer and lyricist
+  from the frames' texts (`subtype`, or `style` 2-5); part names from the
+  part's `name` (MuseScore doesn't show the `trackName`)
+- lyrics in chords (or in the measure, at their chord's tick)
+- `BarLine` `subtype` 0-6, `startRepeat`/`endRepeat`
+
+Positions that MuseScore 1 rounded to whole ticks (in tuplets) are snapped
+back. Repeat marks (segno, coda, D.S.) are dropped with a warning; layout
+breaks, beams and parts (`Excerpt`) are not kept. Nested tuplets made without
+a parent id (MuseScore 1's "Other..." dialog) are read as consecutive ones.
+MuseScore 4 puts the chord symbols that carry a `<tick>` at the start of their
+measure; here they keep their position.
 
 ## Dropped (with a warning)
 
@@ -98,7 +139,11 @@ in two verses, chord symbols, dynamics, tempo, fermatas, articulations,
 repeats, a 6/8 and a 3/4 pickup, rests and measure rests, two voices, treble
 8vb and bass and tenor clefs, key and meter changes) to MuseScore and back,
 checking that the music is the same and that voice 1 fills every measure.
-MuseScore files listed in `tests/mscz/musescore/files.txt` are also read.
+MuseScore files listed in `tests/mscz/musescore/files.txt` are also read,
+and compared with an MEI file or with another MuseScore file (for the 1.x
+files of MuseScore's `compat114` tests: MuseScore's own conversion, `-ref`).
+`MSCZ_DIFFS=n` shows up to n differences (8 by default), and
+`mscz-tests --compare a.mei b.mei` compares two MEI files.
 
 `tests/mscz/validate-musescore.sh build-mscz <mscore>` then has MuseScore
 itself open each converted file, render it (`build-mscz/validate/*.png`) and
