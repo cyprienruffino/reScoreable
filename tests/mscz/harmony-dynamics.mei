@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.1">
+  <meiHead><fileDesc><titleStmt><title>Chord symbols and dynamics</title></titleStmt><pubStmt/></fileDesc></meiHead>
+  <music><body><mdiv><score>
+    <scoreDef keysig="0" meter.count="6" meter.unit="8">
+      <staffGrp>
+        <staffDef n="1" lines="5" clef.shape="G" clef.line="2"/>
+      </staffGrp>
+    </scoreDef>
+    <section>
+      <measure xml:id="m0" n="0" metcon="false">
+        <staff n="1"><layer n="1">
+          <note xml:id="n1" pname="g" oct="4" dur="8"/>
+        </layer></staff>
+        <tempo staff="1" tstamp="1" mm="96" mm.unit="4">Allegretto</tempo>
+        <dynam staff="1" startid="#n1">p</dynam>
+      </measure>
+      <measure xml:id="m1" n="1" left="rptstart">
+        <staff n="1"><layer n="1">
+          <note xml:id="n2" pname="c" oct="5" dur="4"><artic artic="acc"/></note>
+          <note xml:id="n3" pname="b" oct="4" dur="8"><artic artic="stacc"/></note>
+          <note xml:id="n4" pname="a" oct="4" dur="8"><artic artic="stacc"/></note>
+          <note xml:id="n5" pname="g" oct="4" dur="8"><artic artic="ten"/></note>
+          <note xml:id="n6" pname="f" oct="4" dur="8" accid="s"><artic artic="marc"/></note>
+        </layer></staff>
+        <harm staff="1" tstamp="1">Cmaj7</harm>
+        <harm staff="1" startid="#n4">F#m7/C#</harm>
+        <dynam staff="1" tstamp="1">mf</dynam>
+        <dynam staff="1" startid="#n5">cresc.</dynam>
+        <dir staff="1" startid="#n3" place="above">dolce</dir>
+      </measure>
+      <measure xml:id="m2" n="2" right="rptend">
+        <staff n="1"><layer n="1">
+          <note xml:id="n7" pname="g" oct="4" dur="4" dots="1"/>
+          <rest xml:id="r8" dur="8"/>
+          <note xml:id="n9" pname="b" oct="4" dur="8" accid="f"/>
+          <note xml:id="n10" pname="g" oct="4" dur="8"/>
+        </layer></staff>
+        <harm staff="1" startid="#n7">Bb7</harm>
+        <harm staff="1" startid="#n9">Ebm</harm>
+        <dynam staff="1" startid="#n9">ff</dynam>
+      </measure>
+      <measure xml:id="m3" n="3" right="dbl">
+        <staff n="1"><layer n="1">
+          <note xml:id="n11" pname="c" oct="5" dur="2" dots="1"/>
+        </layer></staff>
+        <fermata staff="1" startid="#n11"/>
+        <harm staff="1" startid="#n11">C</harm>
+      </measure>
+      <measure xml:id="m4" n="4" right="end">
+        <staff n="1"><layer n="1">
+          <mRest xml:id="r12"/>
+        </layer></staff>
+        <dir staff="1" tstamp="1">Fine</dir>
+        <harm staff="1" tstamp="4">G7</harm>
+      </measure>
+    </section>
+  </score></mdiv></body></music>
+</mei>

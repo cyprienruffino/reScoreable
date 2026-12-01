@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.1">
+  <meiHead><fileDesc><titleStmt><title>Ties and slurs</title><respStmt><persName role="composer">Test</persName></respStmt></titleStmt><pubStmt/></fileDesc></meiHead>
+  <music><body><mdiv><score>
+    <scoreDef keysig="1s" meter.count="4" meter.unit="4">
+      <staffGrp>
+        <staffDef n="1" lines="5" clef.shape="G" clef.line="2"/>
+      </staffGrp>
+    </scoreDef>
+    <section>
+      <measure xml:id="m1" n="1">
+        <staff n="1"><layer n="1">
+          <note xml:id="n1" pname="g" oct="4" dur="4"/>
+          <note xml:id="n2" pname="a" oct="4" dur="4" dots="1"/>
+          <note xml:id="n3" pname="b" oct="4" dur="8"/>
+          <note xml:id="n4" pname="c" oct="5" dur="4" tie="i"/>
+        </layer></staff>
+        <slur xml:id="s1" staff="1" startid="#n1" endid="#n3"/>
+      </measure>
+      <measure xml:id="m2" n="2">
+        <staff n="1"><layer n="1">
+          <note xml:id="n5" pname="c" oct="5" dur="2" tie="t"/>
+          <chord xml:id="c6" dur="4"><note xml:id="n6a" pname="e" oct="4"/><note xml:id="n6b" pname="g" oct="4"/></chord>
+          <chord xml:id="c7" dur="4"><note xml:id="n7a" pname="d" oct="4"/><note xml:id="n7b" pname="f" oct="4" accid.ges="s"/><note xml:id="n7c" pname="a" oct="4"/></chord>
+        </layer></staff>
+        <tie staff="1" startid="#n7b" endid="#n8b"/>
+        <tie staff="1" startid="#n7c" endid="#n8c"/>
+        <slur xml:id="s2" staff="1" startid="#c6" endid="#c9"/>
+      </measure>
+      <measure xml:id="m3" n="3">
+        <staff n="1"><layer n="1">
+          <chord xml:id="c8" dur="2"><note xml:id="n8a" pname="c" oct="4"/><note xml:id="n8d" pname="e" oct="4"/><note xml:id="n8b" pname="f" oct="4" accid.ges="s"/><note xml:id="n8c" pname="a" oct="4"/></chord>
+          <note xml:id="n9x" pname="f" oct="4" dur="4" accid="n"/>
+          <chord xml:id="c9" dur="4"><note xml:id="n9a" pname="b" oct="3"/><note xml:id="n9b" pname="g" oct="4"/></chord>
+        </layer></staff>
+      </measure>
+      <measure xml:id="m4" n="4" right="end">
+        <staff n="1"><layer n="1">
+          <note xml:id="g1" pname="a" oct="4" dur="8" grace="unacc"/>
+          <note xml:id="n10" pname="g" oct="4" dur="1"/>
+        </layer></staff>
+      </measure>
+    </section>
+  </score></mdiv></body></music>
+</mei>

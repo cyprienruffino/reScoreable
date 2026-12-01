@@ -1,0 +1,23 @@
+#pragma once
+
+#include "model.h"
+#include "mscz.h"
+
+namespace mscz {
+
+bool readMei(const std::string &mei, Score *score, Warnings *warnings, std::string *error);
+std::string writeMei(const Score &score, Warnings *warnings);
+bool readMscx(const std::string &mscx, Score *score, Warnings *warnings, std::string *error);
+std::string writeMscx(const Score &score, const Options &options, Warnings *warnings);
+
+// Ids of every event and note, in score order: id -> location.
+struct Loc {
+    int measure = -1, staff = -1, layer = -1, event = -1, note = -1;
+};
+std::map<std::string, Loc> indexIds(const Score &score);
+
+// Fills Event::onset and Event::len from durations and tuplets, and
+// Measure::len when it is zero.
+void computeTiming(Score &score);
+
+} // namespace mscz
