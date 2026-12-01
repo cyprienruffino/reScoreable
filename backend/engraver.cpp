@@ -1,7 +1,13 @@
 #include "engraver.h"
 
+#include "doc.h"
+#include "measure.h"
+#include "page.h"
+#include "pages.h"
+#include "system.h"
 #include "toolkit.h"
 
+#include <QElapsedTimer>
 #include <QPainter>
 #include <QPdfWriter>
 #include <QSvgRenderer>
@@ -17,6 +23,41 @@
 #include "pugixml.hpp"
 
 namespace {
+
+// A toolkit that shows its document, to read the layout's breaks
+class LayoutToolkit : public vrv::Toolkit {
+public:
+    using vrv::Toolkit::Toolkit;
+    vrv::Doc &doc() { return m_doc; }
+};
+
+vrv::Doc &docOf(vrv::Toolkit &toolkit)
+{
+    return static_cast<LayoutToolkit &>(toolkit).doc();
+}
+
+// The score with a system break before each of these measures, to lay it out
+// as before
+std::string withBreaks(const std::string &mei, const std::set<std::string> &systemStarts)
+{
+    pugi::xml_document document;
+    if (!document.load_buffer(mei.data(), mei.size())) {
+        return mei;
+    }
+    std::vector<pugi::xml_node> measures;
+    for (const pugi::xpath_node &found : document.select_nodes("//*[local-name()='measure']")) {
+        measures.push_back(found.node());
+    }
+    for (pugi::xml_node measure : measures) {
+        const std::string id = measure.attribute("xml:id").value();
+        if (systemStarts.count(id)) {
+            measure.parent().insert_child_before("sb", measure);
+        }
+    }
+    std::ostringstream out;
+    document.save(out, "", pugi::format_raw);
+    return out.str();
+}
 
 // Element classes reported to the frontend
 const std::set<std::string> elementKinds = { "note", "rest", "mRest", "chord", "measure", "clef", "keySig",
@@ -152,36 +193,63 @@ std::string flattenSvg(const std::string &svg)
 } // namespace
 
 Engraver::Engraver(const std::string &resourcePath)
-    : m_toolkit(std::make_unique<vrv::Toolkit>(false))
+    : m_toolkit(std::make_unique<LayoutToolkit>(false))
+    , m_spare(std::make_unique<LayoutToolkit>(false))
+    , m_window(std::make_unique<LayoutToolkit>(false))
 {
-    m_toolkit->SetResourcePath(resourcePath);
+    for (vrv::Toolkit *toolkit : { m_toolkit.get(), m_spare.get(), m_window.get() }) {
+        toolkit->SetResourcePath(resourcePath);
+    }
     applyOptions(m_width, m_height, m_scale);
 }
 
-Engraver::~Engraver() = default;
+Engraver::~Engraver()
+{
+    waitForBackground();
+}
 
 // The notation size is the page's size in Verovio's units against the screen:
 // a 75% size lays the score out on a page 1/0.75 as large, drawn to fit
-void Engraver::applyOptions(int width, int height, int size)
+void Engraver::applyOptions(vrv::Toolkit &toolkit, int width, int height, int size, bool header)
 {
     width = width * 100 / std::max(1, size);
     height = height * 100 / std::max(1, size);
-    const int scale = 100;
-    m_toolkit->SetOptions(R"({
+    toolkit.SetOptions(R"({
         "pageWidth": )" + std::to_string(width) + R"(,
         "pageHeight": )" + std::to_string(height) + R"(,
-        "scale": )" + std::to_string(scale) + R"(,
+        "scale": 100,
         "font": "Leland",
+        "header": ")" + std::string(header ? "encoded" : "none") + R"(",
         "footer": "none",
         "svgViewBox": true,
         "svgRemoveXlink": true,
         "svgAdditionalAttribute": ["staff@n", "layer@n"]
     })");
+    // For trying Verovio options while profiling
+    if (const char *extra = std::getenv("SCORE_VEROVIO_OPTIONS")) {
+        toolkit.SetOptions(extra);
+    }
+}
+
+void Engraver::applyOptions(int width, int height, int size)
+{
+    waitForBackground();
+    applyOptions(*m_toolkit, width, height, size, true);
+    applyOptions(*m_spare, width, height, size, true);
+    applyOptions(*m_window, width, height, size, true);
+    m_windowPage = 0;
 }
 
 bool Engraver::loadMei(const std::string &mei)
 {
-    return m_toolkit->LoadData(mei);
+    waitForBackground();
+    QElapsedTimer timer;
+    timer.start();
+    const bool ok = m_toolkit->LoadData(mei);
+    timings.load = timer.nsecsElapsed() / 1e6;
+    m_windowPage = 0;
+    findPageStarts();
+    return ok;
 }
 
 std::string Engraver::mei() const
@@ -195,6 +263,7 @@ void Engraver::setPageSize(int width, int height)
     m_height = height;
     applyOptions(width, height, m_scale);
     m_toolkit->RedoLayout();
+    findPageStarts();
 }
 
 void Engraver::setScale(int scale)
@@ -202,6 +271,7 @@ void Engraver::setScale(int scale)
     m_scale = std::clamp(scale, 50, 200);
     applyOptions(m_width, m_height, m_scale);
     m_toolkit->RedoLayout();
+    findPageStarts();
 }
 
 int Engraver::pageCount() const
@@ -209,26 +279,141 @@ int Engraver::pageCount() const
     return m_toolkit->GetPageCount();
 }
 
-std::string Engraver::pageSvg(int page)
+// Each page's and system's first measure, from the layout
+void Engraver::findPageStarts()
 {
-    std::string svg = flattenSvg(m_toolkit->RenderToSVG(page));
-    // For debugging the SVG Qt draws
+    m_pageStarts.clear();
+    m_systemStarts.clear();
+    vrv::Pages *pages = docOf(*m_toolkit).GetPages();
+    if (!pages) {
+        return;
+    }
+    for (vrv::Object *page : pages->GetChildren()) {
+        std::string pageStart;
+        for (vrv::Object *system : page->FindAllDescendantsByType(vrv::SYSTEM, 1)) {
+            if (const vrv::Object *measure = system->FindDescendantByType(vrv::MEASURE)) {
+                m_systemStarts.insert(measure->GetID());
+                if (pageStart.empty()) {
+                    pageStart = measure->GetID();
+                }
+            }
+        }
+        m_pageStarts.push_back(pageStart);
+    }
+}
+
+std::pair<std::string, std::string> Engraver::excerptRange(int page) const
+{
+    if (page < 1 || page > int(m_pageStarts.size()) || m_pageStarts[page - 1].empty()) {
+        return {};
+    }
+    return { m_pageStarts[page - 1], page < int(m_pageStarts.size()) ? m_pageStarts[page] : "" };
+}
+
+void Engraver::loadExcerpt(const std::string &mei, int page)
+{
+    QElapsedTimer timer;
+    timer.start();
+    // The title only heads the first page
+    applyOptions(*m_window, m_width, m_height, m_scale, page == 1);
+    m_window->SetOptions(R"({"breaks": "encoded"})");
+    m_windowPage = m_window->LoadData(withBreaks(mei, m_systemStarts)) ? page : 0;
+    timings.load = timer.nsecsElapsed() / 1e6;
+}
+
+void Engraver::loadMeiInBackground(const std::string &mei)
+{
+    if (m_workerRunning) {
+        m_pendingMei = mei;
+        m_hasPending = true;
+        return;
+    }
+    m_workerRunning = true;
+    m_workerDone = false;
+    m_worker = std::thread([this, mei] {
+        m_spare->LoadData(mei);
+        m_workerDone = true;
+    });
+}
+
+bool Engraver::backgroundFinished()
+{
+    if (!m_workerRunning || !m_workerDone) {
+        return false;
+    }
+    if (m_worker.joinable()) {
+        m_worker.join();
+    }
+    m_workerRunning = false;
+    std::swap(m_toolkit, m_spare);
+    if (m_hasPending) {
+        // A newer score came in meanwhile: lay it out too
+        m_hasPending = false;
+        loadMeiInBackground(m_pendingMei);
+        return false;
+    }
+    // The excerpt had the previous layout's breaks: whether they still hold
+    const std::vector<std::string> pageStarts = m_pageStarts;
+    const std::set<std::string> systemStarts = m_systemStarts;
+    findPageStarts();
+    m_windowPage = 0;
+    return pageStarts != m_pageStarts || systemStarts != m_systemStarts;
+}
+
+void Engraver::waitForBackground()
+{
+    while (m_workerRunning) {
+        m_worker.join();
+        m_workerDone = true;
+        backgroundFinished();
+    }
+}
+
+std::string Engraver::pageSvg(vrv::Toolkit &toolkit, int page)
+{
+    QElapsedTimer timer;
+    timer.start();
+    const std::string raw = toolkit.RenderToSVG(page);
+    timings.svg = timer.nsecsElapsed() / 1e6;
+    timer.restart();
+    std::string svg = flattenSvg(raw);
+    timings.adapt = timer.nsecsElapsed() / 1e6;
+    // For debugging the SVG Qt draws: SCORE_DUMP_SVG names a file to write it
+    // to; on the tablet, creating /tmp/score/debug-svg writes the last
+    // Verovio SVG and what Qt gets to /tmp/score/page-verovio.svg and page.svg
     if (const char *dump = std::getenv("SCORE_DUMP_SVG")) {
         std::ofstream(dump) << svg;
+    }
+    if (std::ifstream("/tmp/score/debug-svg").good()) {
+        std::ofstream("/tmp/score/page-verovio.svg") << raw;
+        std::ofstream("/tmp/score/page.svg") << svg;
     }
     return svg;
 }
 
 QImage Engraver::renderPage(int page, std::vector<PageElement> *elements, std::vector<PageStaff> *staves)
 {
-    const std::string svg = pageSvg(page);
+    // The excerpt's first page if it's this one, else the full layout's
+    std::string svg;
+    if (m_windowPage == page) {
+        svg = pageSvg(*m_window, 1);
+    } else {
+        waitForBackground();
+        svg = pageSvg(*m_toolkit, page);
+    }
+    QElapsedTimer timer;
+    timer.start();
     QSvgRenderer renderer(QByteArray::fromStdString(svg));
+    timings.parse = timer.nsecsElapsed() / 1e6;
+    timer.restart();
     QImage image(m_width, m_height, QImage::Format_Grayscale8);
     image.fill(Qt::white);
     QPainter painter(&image);
     painter.setRenderHint(QPainter::Antialiasing);
     renderer.render(&painter, QRectF(0, 0, m_width, m_height));
     painter.end();
+    timings.draw = timer.nsecsElapsed() / 1e6;
+    timer.restart();
 
     if (elements || staves) {
         if (elements) {
@@ -288,18 +473,21 @@ QImage Engraver::renderPage(int page, std::vector<PageElement> *elements, std::v
         };
         walk(walk, document.child("svg"), "", "", 1);
     }
+    timings.elements = timer.nsecsElapsed() / 1e6;
     return image;
 }
 
 int Engraver::pageOf(const std::string &id)
 {
+    // Elements added since the last full layout aren't in it: 0
     return m_toolkit->GetPageWithElement(id);
 }
 
 bool Engraver::exportPdf(const QString &path)
 {
+    waitForBackground();
     // A4, in Verovio's tenths of a millimetre
-    applyOptions(2100, 2970, 100);
+    applyOptions(*m_toolkit, 2100, 2970, 100, true);
     m_toolkit->RedoLayout();
 
     QPdfWriter writer(path);
@@ -315,13 +503,14 @@ bool Engraver::exportPdf(const QString &path)
             if (page > 1) {
                 writer.newPage();
             }
-            QSvgRenderer renderer(QByteArray::fromStdString(pageSvg(page)));
+            QSvgRenderer renderer(QByteArray::fromStdString(pageSvg(*m_toolkit, page)));
             renderer.render(&painter, target);
         }
         ok = painter.end();
     }
 
-    applyOptions(m_width, m_height, m_scale);
+    applyOptions(*m_toolkit, m_width, m_height, m_scale, true);
     m_toolkit->RedoLayout();
+    m_windowPage = 0;
     return ok;
 }

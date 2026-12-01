@@ -27,6 +27,9 @@
 #include <QRegularExpression>
 
 #include <iostream>
+#include <locale>
+
+#include <poll.h>
 
 // Must match ui/main.qml
 constexpr int MSG_COMMAND = 1;  // frontend -> backend: {action, …}
@@ -141,7 +144,13 @@ public:
             log.remove();
         }
         if (log.open(QIODevice::Append)) {
-            log.write(QStringLiteral("%1 %2 ms\n").arg(command.value("action").toString()).arg(timer.elapsed()).toUtf8());
+            const Engraver::Timings &t = m_engraver.timings;
+            log.write(QStringLiteral("%1 %2 ms (edit %3, save %12, excerpt %4, load %5, svg %6, adapt %7, parse %8, draw %9, elements %10, image %11)\n")
+                          .arg(command.value("action").toString()).arg(timer.elapsed())
+                          .arg(m_editTime, 0, 'f', 0).arg(m_excerptTime, 0, 'f', 0).arg(t.load, 0, 'f', 0).arg(t.svg, 0, 'f', 0)
+                          .arg(t.adapt, 0, 'f', 0).arg(t.parse, 0, 'f', 0).arg(t.draw, 0, 'f', 0).arg(t.elements, 0, 'f', 0)
+                          .arg(m_imageTime, 0, 'f', 0).arg(m_saveTime, 0, 'f', 0).toUtf8());
+            m_editTime = m_saveTime = m_excerptTime = m_imageTime = 0;
         }
     }
 
@@ -154,6 +163,8 @@ public:
         const int dots = command.value("dots").toInt(0);
         std::string selected;
         bool edited = true;
+        QElapsedTimer editTimer;
+        editTimer.start();
 
         if (action == "size") {
             m_width = command.value("width").toInt(954);
@@ -353,15 +364,32 @@ public:
                 return;
             }
             m_selected = selected;
+            m_editTime = editTimer.nsecsElapsed() / 1e6;
+            editTimer.restart();
             save();
-            reengrave();
-            // Follow the selection to its page
+            m_saveTime = editTimer.nsecsElapsed() / 1e6;
+            // Follow the selection to its page, in the layout before the edit
             if (const int page = m_engraver.pageOf(m_selected); page > 0) {
                 m_page = page;
             }
+            reengraveQuickly();
         }
         sendState();
     }
+
+    // Called regularly while the full layout is being redone in the background:
+    // when it's done, shows it if it differs from the quick one
+    void idle()
+    {
+        if (m_engraver.backgroundFinished()) {
+            if (const int page = m_engraver.pageOf(m_selected); page > 0) {
+                m_page = page;
+            }
+            sendState();
+        }
+    }
+
+    bool engraving() const { return m_engraver.engravingInBackground(); }
 
     void sendError(const QString &message)
     {
@@ -372,9 +400,29 @@ public:
 private:
     void reengrave()
     {
-        if (!m_engraver.loadMei(m_score.mei())) {
+        if (!m_engraver.loadMei(m_score.engravingMei())) {
             sendError(QStringLiteral("Verovio couldn't engrave the score"));
         }
+    }
+
+    // After an edit: engraves the page being edited with the previous
+    // layout's breaks, right away, and the whole score in the background
+    void reengraveQuickly()
+    {
+        const auto [first, end] = m_engraver.excerptRange(m_page);
+        const std::vector<std::string> measures = m_score.measureIds();
+        auto exists = [&](const std::string &id) { return std::find(measures.begin(), measures.end(), id) != measures.end(); };
+        if (first.empty() || !exists(first) || (!end.empty() && !exists(end))) {
+            reengrave(); // the page's measures are gone
+            return;
+        }
+        QElapsedTimer timer;
+        timer.start();
+        const std::string mei = m_score.engravingMei();
+        const std::string excerpt = m_score.excerpt(first, end);
+        m_excerptTime = timer.nsecsElapsed() / 1e6;
+        m_engraver.loadExcerpt(excerpt, m_page);
+        m_engraver.loadMeiInBackground(mei);
     }
 
     void save()
@@ -397,8 +445,11 @@ private:
             QFile::remove(outputDir + "/" + old);
         }
         m_drawCount++;
-        const QString imagePath = QStringLiteral("%1/page-%2.png").arg(outputDir).arg(m_drawCount);
+        const QString imagePath = QStringLiteral("%1/page-%2.bmp").arg(outputDir).arg(m_drawCount);
+        QElapsedTimer timer;
+        timer.start();
         image.save(imagePath);
+        m_imageTime = timer.nsecsElapsed() / 1e6;
 
         QJsonArray elementList;
         for (const PageElement &element : elements) {
@@ -498,6 +549,7 @@ private:
     int m_width = 954;
     int m_height = 1500;
     int m_drawCount = 0;
+    double m_editTime = 0, m_saveTime = 0, m_excerptTime = 0, m_imageTime = 0; // for timing.log, in ms
 };
 
 } // namespace
@@ -512,6 +564,9 @@ int main(int argc, char *argv[])
     qputenv("QT_QPA_PLATFORM", "offscreen");
     int qtArgc = 1;
     QGuiApplication app(qtArgc, argv);
+    // Verovio switches the global locale to C while it works and back after,
+    // from two threads here: C all along, so neither sees the other's
+    std::locale::global(std::locale::classic());
 
     appload::Connection appload;
     if (!appload.connect(argv[1])) {
@@ -525,7 +580,16 @@ int main(int argc, char *argv[])
     }
 
     appload::Message message;
-    while (appload.receive(&message)) {
+    for (;;) {
+        // While the layout is redone in the background, wakes up to show it
+        pollfd waiting { appload.fd(), POLLIN, 0 };
+        if (poll(&waiting, 1, editor.engraving() ? 20 : -1) == 0) {
+            editor.idle();
+            continue;
+        }
+        if (!appload.receive(&message)) {
+            break;
+        }
         switch (message.type) {
         case appload::MSG_TERMINATE:
             return 0;

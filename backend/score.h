@@ -9,6 +9,7 @@
 #include "pugixml.hpp"
 
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 struct NewScoreOptions {
@@ -100,6 +101,16 @@ public:
     // Describes an element for the frontend: kind, duration, pitch…
     std::string describe(const std::string &id) const;
 
+    // The measures from firstMeasure up to (not including) endMeasure, ""
+    // for the end, as a score of their own: with the key, meter and clefs in
+    // force where it starts, and without what refers outside it
+    std::string excerpt(const std::string &firstMeasure, const std::string &endMeasure) const;
+    // The ids of the measures, in order
+    std::vector<std::string> measureIds() const;
+    // The score as engraved: with a page header holding the title and
+    // composer, on the first page only
+    std::string engravingMei() const;
+
     bool undo();
     bool redo();
     bool canUndo() const { return !m_undo.empty(); }
@@ -133,6 +144,8 @@ private:
     void unwrapBeams(pugi::xml_node layer);
     void beam(pugi::xml_node layer);
     void beamAll();
+    static void removeOrphans(pugi::xml_node root);
+    static void addPageHeader(pugi::xml_node root);
 
     // Pitch: the clef of a staff, and the key signature
     std::string clefOf(pugi::xml_node staff) const;
@@ -146,5 +159,6 @@ private:
     std::vector<std::string> m_undo;
     std::vector<std::string> m_redo;
     int m_nextId = 1;
+    std::unordered_set<std::string> m_ids; // ids loaded or given out, so new ones differ
     std::string m_clipboard; // a copied measure
 };

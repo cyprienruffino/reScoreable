@@ -6,8 +6,11 @@
 #include <QRectF>
 #include <QString>
 
+#include <atomic>
 #include <memory>
+#include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace vrv {
@@ -37,11 +40,38 @@ struct PageStaff {
 
 class Engraver {
 public:
+    // How long the last load and page took, in milliseconds, for profiling
+    struct Timings {
+        double load = 0, svg = 0, adapt = 0, parse = 0, draw = 0, elements = 0;
+    };
+    Timings timings;
+
     explicit Engraver(const std::string &resourcePath);
     ~Engraver();
 
+    // Lays a score out, now
     bool loadMei(const std::string &mei);
     std::string mei() const;
+
+    // After an edit: the full layout is redone in the background, on another
+    // core, while the page being edited is engraved from an excerpt of the
+    // score (see Score::excerpt) with the previous layout's system breaks,
+    // which is much faster on long scores. Until the background layout is
+    // done, page counts and page starts are the previous layout's.
+    void loadMeiInBackground(const std::string &mei);
+    bool engravingInBackground() const { return m_workerRunning; }
+    // Whether a background layout finished since the last call with other
+    // breaks than the excerpt's, so the page needs drawing again; check it
+    // regularly
+    bool backgroundFinished();
+    // Waits for the background layout, if one is running
+    void waitForBackground();
+    // The first measure of a page, and the first of the next page ("" at the
+    // end): the excerpt to engrave for the page
+    std::pair<std::string, std::string> excerptRange(int page) const;
+    std::vector<std::string> pageStarts() const { return m_pageStarts; }
+    // Engraves an excerpt holding a page; renderPage(page) then draws it
+    void loadExcerpt(const std::string &mei, int page);
 
     // Lays the score out in pages of this size, in pixels of a 264 dpi screen
     void setPageSize(int width, int height);
@@ -60,10 +90,22 @@ public:
     bool exportPdf(const QString &path);
 
 private:
-    std::string pageSvg(int page);
+    std::string pageSvg(vrv::Toolkit &toolkit, int page);
     void applyOptions(int width, int height, int scale);
+    void applyOptions(vrv::Toolkit &toolkit, int width, int height, int scale, bool header);
+    void findPageStarts();
 
-    std::unique_ptr<vrv::Toolkit> m_toolkit;
+    std::unique_ptr<vrv::Toolkit> m_toolkit; // the full layout
+    std::unique_ptr<vrv::Toolkit> m_spare;   // where the next full layout is done
+    std::unique_ptr<vrv::Toolkit> m_window;  // the excerpt around a page
+    int m_windowPage = 0;                     // the page the excerpt shows, or 0
+    std::vector<std::string> m_pageStarts;    // each page's first measure
+    std::set<std::string> m_systemStarts;     // and each system's
+    std::thread m_worker;
+    std::atomic<bool> m_workerDone { false };
+    bool m_workerRunning = false;
+    std::string m_pendingMei;                 // a layout to do after the running one
+    bool m_hasPending = false;
     int m_width = 954;
     int m_height = 1500;
     int m_scale = 100;

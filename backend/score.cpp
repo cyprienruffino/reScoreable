@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <map>
 #include <ranges>
+#include <unordered_set>
 #include <cstring>
 #include <sstream>
 
@@ -99,6 +100,9 @@ bool Score::load(const std::string &mei, std::string *error)
     m_document.reset(document);
     m_undo.clear();
     m_redo.clear();
+    for (const pugi::xpath_node &found : m_document.select_nodes("//*[@xml:id]")) {
+        m_ids.insert(found.node().attribute("xml:id").value());
+    }
     // Every element the editor addresses needs an id
     for (const pugi::xpath_node &found : m_document.select_nodes(
              "//*[local-name()='measure' or local-name()='staff' or local-name()='layer' or local-name()='note'"
@@ -305,7 +309,7 @@ std::string Score::newId()
         for (int n = m_nextId++; n > 0; n /= 36) {
             id += "0123456789abcdefghijklmnopqrstuvwxyz"[n % 36];
         }
-        if (!byId(id)) {
+        if (m_ids.insert(id).second) {
             return id;
         }
     }
@@ -600,12 +604,22 @@ void Score::beamAll()
     for (const pugi::xpath_node &found : m_document.select_nodes("//*[local-name()='layer']")) {
         beam(found.node());
     }
-    // Slurs and dynamics whose notes are gone go too
+    removeOrphans(m_document);
+}
+
+// Slurs and dynamics whose notes are gone go too. The ids are gathered once:
+// looking each up walks the whole document
+void Score::removeOrphans(pugi::xml_node root)
+{
+    std::unordered_set<std::string> ids;
+    for (const pugi::xpath_node &found : root.select_nodes("//*[@xml:id]")) {
+        ids.insert(found.node().attribute("xml:id").value());
+    }
     std::vector<pugi::xml_node> orphans;
-    for (const pugi::xpath_node &found : m_document.select_nodes("//*[local-name()='slur' or local-name()='dynam' or local-name()='tie' or local-name()='hairpin' or local-name()='harm' or local-name()='tempo' or local-name()='dir']")) {
+    for (const pugi::xpath_node &found : root.select_nodes("//*[@startid or @endid]")) {
         for (const char *name : { "startid", "endid" }) {
             const std::string ref = found.node().attribute(name).value();
-            if (!ref.empty() && !byId(ref.substr(1))) {
+            if (!ref.empty() && ref[0] == '#' && !ids.contains(ref.substr(1))) {
                 orphans.push_back(found.node());
                 break;
             }
@@ -614,6 +628,176 @@ void Score::beamAll()
     for (pugi::xml_node orphan : orphans) {
         orphan.parent().remove_child(orphan);
     }
+}
+
+// Verovio's automatic header puts the title on the first page and page
+// numbers on the others; an encoded one keeps excerpts laid out like the full
+// score: the excerpt of a later page has no header, as that page has none
+void Score::addPageHeader(pugi::xml_node root)
+{
+    pugi::xml_node scoreDef = root.select_node("//*[local-name()='score']/*[local-name()='scoreDef']").node();
+    if (!scoreDef || scoreDef.child("pgHead")) {
+        return;
+    }
+    const pugi::xpath_node title = root.select_node("//*[local-name()='titleStmt']/*[local-name()='title']");
+    const pugi::xpath_node composer = root.select_node("//*[local-name()='titleStmt']//*[local-name()='composer' or @role='composer']");
+    pugi::xml_node head = scoreDef.prepend_child("pgHead");
+    head.append_attribute("func") = "first";
+    pugi::xml_node centre = head.append_child("rend");
+    centre.append_attribute("halign") = "center";
+    centre.append_attribute("valign") = "top";
+    pugi::xml_node large = centre.append_child("rend");
+    large.append_attribute("fontsize") = "x-large";
+    large.text().set(title ? title.node().text().get() : "");
+    if (composer && *composer.node().text().get()) {
+        pugi::xml_node right = head.append_child("rend");
+        right.append_attribute("halign") = "right";
+        right.append_attribute("valign") = "bottom";
+        right.text().set(composer.node().text().get());
+    }
+}
+
+std::string Score::engravingMei() const
+{
+    pugi::xml_document copy;
+    copy.reset(m_document);
+    addPageHeader(copy);
+    std::ostringstream out;
+    copy.save(out, "", pugi::format_raw, pugi::encoding_utf8);
+    return out.str();
+}
+
+std::vector<std::string> Score::measureIds() const
+{
+    std::vector<std::string> ids;
+    for (const pugi::xpath_node &found : m_document.select_nodes("//*[local-name()='measure']")) {
+        ids.push_back(found.node().attribute("xml:id").value());
+    }
+    return ids;
+}
+
+std::string Score::excerpt(const std::string &firstMeasure, const std::string &endMeasure) const
+{
+    pugi::xml_document copy;
+    copy.reset(m_document);
+    pugi::xml_node section = copy.select_node("//*[local-name()='section']").node();
+    pugi::xml_node scoreDef = copy.select_node("//*[local-name()='score']/*[local-name()='scoreDef']").node();
+    if (!section || !scoreDef) {
+        return mei();
+    }
+    auto staffDefOf = [&](const std::string &n) {
+        return scoreDef.find_node([&](pugi::xml_node node) {
+            return std::strcmp(node.name(), "staffDef") == 0 && n == node.attribute("n").value();
+        });
+    };
+    auto setAttribute = [](pugi::xml_node node, const char *name, const char *value) {
+        node.remove_attribute(name);
+        node.append_attribute(name) = value;
+    };
+    // Carries what changes before the excerpt into its scoreDef
+    auto carry = [&](pugi::xml_node node) {
+        const std::string_view name = node.name();
+        if (name == "scoreDef") {
+            for (pugi::xml_attribute attribute : node.attributes()) {
+                if (std::string_view(attribute.name()) != "xml:id") {
+                    setAttribute(scoreDef, attribute.name(), attribute.value());
+                }
+            }
+            for (const pugi::xpath_node &found : node.select_nodes(".//*[local-name()='staffDef']")) {
+                pugi::xml_node def = found.node();
+                if (pugi::xml_node target = staffDefOf(def.attribute("n").value())) {
+                    for (pugi::xml_attribute attribute : def.attributes()) {
+                        if (std::string_view(attribute.name()) != "xml:id") {
+                            setAttribute(target, attribute.name(), attribute.value());
+                        }
+                    }
+                }
+            }
+            return;
+        }
+        if (name == "measure") {
+            // The last clef of each staff
+            for (pugi::xml_node staff : node.children("staff")) {
+                for (const pugi::xpath_node &found : staff.select_nodes(".//*[local-name()='clef']")) {
+                    pugi::xml_node clef = found.node();
+                    if (pugi::xml_node target = staffDefOf(staff.attribute("n").value())) {
+                        target.remove_child("clef");
+                        for (const char *attribute : { "clef.shape", "clef.line", "clef.dis", "clef.dis.place" }) {
+                            target.remove_attribute(attribute);
+                        }
+                        setAttribute(target, "clef.shape", clef.attribute("shape").value());
+                        setAttribute(target, "clef.line", clef.attribute("line").value());
+                        if (clef.attribute("dis")) {
+                            setAttribute(target, "clef.dis", clef.attribute("dis").value());
+                            setAttribute(target, "clef.dis.place", clef.attribute("dis.place").value());
+                        }
+                    }
+                }
+            }
+        }
+    };
+    // Before the excerpt: carried, then removed; after it: removed
+    bool inside = false;
+    bool after = false;
+    bool atStart = true;   // the excerpt starts the score
+    bool meterChange = false; // a new meter where the excerpt starts
+    std::vector<pugi::xml_node> removed;
+    for (pugi::xml_node child : section.children()) {
+        const bool isMeasure = std::strcmp(child.name(), "measure") == 0;
+        const std::string id = child.attribute("xml:id").value();
+        if (isMeasure && id == firstMeasure) {
+            inside = true;
+        }
+        if (isMeasure && !endMeasure.empty() && id == endMeasure) {
+            after = true;
+        }
+        if (!inside) {
+            if (isMeasure) {
+                atStart = false;
+                meterChange = false;
+            } else if (std::strcmp(child.name(), "scoreDef") == 0 && (child.attribute("meter.count") || child.child("meterSig"))) {
+                meterChange = true;
+            }
+            carry(child);
+            removed.push_back(child);
+        } else if (after) {
+            removed.push_back(child);
+        }
+    }
+    for (pugi::xml_node node : removed) {
+        section.remove_child(node);
+    }
+    // The meter is only shown where it starts or changes, as in the score;
+    // the page header only on the first page
+    if (!atStart) {
+        if (!meterChange) {
+            // Verovio draws a hidden meter at the start of an excerpt anyway:
+            // the excerpt goes without (its measures don't need it to lay out)
+            for (const char *name : { "meter.count", "meter.unit", "meter.sym", "meter.form", "meter.visible" }) {
+                scoreDef.remove_attribute(name);
+            }
+            while (pugi::xml_node sig = scoreDef.find_node([](pugi::xml_node n) { return std::strcmp(n.name(), "meterSig") == 0; })) {
+                sig.parent().remove_child(sig);
+            }
+        }
+        scoreDef.remove_child("pgHead");
+    } else {
+        addPageHeader(copy);
+    }
+    // Ties from or into measures left out
+    for (const pugi::xpath_node &found : copy.select_nodes("//*[@tie]")) {
+        pugi::xml_node note = found.node();
+        const std::string tie = note.attribute("tie").value();
+        if (tie == "t") {
+            note.remove_attribute("tie");
+        } else if (tie == "m") {
+            note.attribute("tie").set_value("i");
+        }
+    }
+    removeOrphans(copy);
+    std::ostringstream out;
+    copy.save(out, "", pugi::format_raw, pugi::encoding_utf8);
+    return out.str();
 }
 
 // Pitch
