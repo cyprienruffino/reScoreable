@@ -340,6 +340,8 @@ Rectangle {
         fifths: editor.state.fifths || 0
         canPaste: !!editor.state.canPaste
         scale: editor.state.scale || 100
+        staves: editor.state.staves || []
+        chordSymbolsShown: editor.state.chordSymbolsShown !== false
         onCommand: (action, args) => editor.command(action, Object.assign({ id: editor.state.selected }, args || {}))
         onChordSymbol: { visible = false; chords.visible = true }
         onLyrics: { visible = false; lyricsPanel.open() }

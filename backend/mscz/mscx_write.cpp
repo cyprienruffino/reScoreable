@@ -347,8 +347,9 @@ struct Writer {
             if (bass != -100) add(info, "bass", bass);
             break;
         }
-        case Control::Dir: {
-            pugi::xml_node d = add(voice, "StaffText");
+        case Control::Dir:
+        case Control::Reh: {
+            pugi::xml_node d = add(voice, c.kind == Control::Reh ? "RehearsalMark" : "StaffText");
             if (c.place == 'b') add(d, "placement", "below");
             addRichText(d, c.text);
             break;

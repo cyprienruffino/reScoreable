@@ -607,6 +607,7 @@ struct Reader {
             if (name == "dynam") c.kind = Control::Dynam;
             else if (name == "harm") c.kind = Control::Harm;
             else if (name == "dir") c.kind = Control::Dir;
+            else if (name == "reh") c.kind = Control::Reh;
             else if (name == "tempo") c.kind = Control::Tempo;
             else if (name == "slur" || name == "phrase") c.kind = Control::Slur;
             else if (name == "tie" || name == "fermata") {

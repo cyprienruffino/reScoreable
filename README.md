@@ -22,6 +22,9 @@ pen, read and edit MuseScore files, export PDFs.
   barlines; the staff's clef, the key, and transposing the whole score.
 - **Any clef**: treble, bass, piano (grand staff), treble 8vb, bass 8vb,
   alto, tenor.
+- **Parts**: show only some staves, with or without the chord symbols (in
+  ⋯): to read and edit the bass line alone, say, and export it as its own
+  PDF. The score keeps everything; it's only hidden.
 - **Pages**: swipe left or right, or tap the page's edges. **Read** shows the
   page on the whole screen; tap its right or left part to turn pages.
 - Unlimited undo and redo; tap the title to change it and the composer.

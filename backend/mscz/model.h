@@ -117,7 +117,7 @@ struct StaffMeasure {
 
 // Text and lines attached to a position.
 struct Control {
-    enum Kind { Dynam, Harm, Dir, Tempo, Slur };
+    enum Kind { Dynam, Harm, Dir, Reh, Tempo, Slur }; // Reh: a rehearsal mark
     Kind kind = Dir;
     int staff = 1;
     int layer = 1;

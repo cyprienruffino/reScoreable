@@ -139,7 +139,7 @@
                   <note dur="4" xml:id="n59" pname="f" oct="3" />
                 </layer>
               </staff>
-              <dir staff="1" place="above" startid="#n17">B</dir>
+              <reh staff="1" place="above" startid="#n17">B</reh>
               <harm staff="1" startid="#n17">Em7</harm>
               <fermata staff="1" startid="#n21" />
             </measure>

@@ -596,7 +596,7 @@ struct Reader {
             } else if (name == "StaffText" || name == "SystemText" || name == "Text" || name == "RehearsalMark" ||
                        name == "PlayTechAnnotation" || name == "Sticking") {
                 Control c;
-                c.kind = Control::Dir;
+                c.kind = name == "RehearsalMark" ? Control::Reh : Control::Dir;
                 c.text = textOf(e);
                 std::string pl = txt(e, "placement");
                 c.place = 'a'; // MuseScore puts staff text above by default

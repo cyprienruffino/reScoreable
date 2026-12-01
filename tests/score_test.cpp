@@ -310,6 +310,31 @@ int main()
         check(count(other.mei(), "<beam") == 1, "three eighths in 6/8 are one beam", other.mei());
         check(engraves(other.mei()), clef);
     }
+    // Hiding staves and chord symbols: from the engraving only
+    {
+        Score piano;
+        NewScoreOptions o;
+        o.instrument = "piano";
+        piano.create(o);
+        const std::string top = piano.firstEvent();
+        std::string note = piano.setNote(top, 4, 2, 0); // a half note, then a chord on beat 3
+        piano.setChordSymbol(note, "C");
+        piano.setChordSymbol(piano.nextEvent(note, 1), "G7");
+        check(piano.staffList().size() == 2 && piano.staffList()[1].second == "Bass", "the staves are named by their clefs");
+        piano.setHidden({ 1 }, false);
+        const std::string engraved = piano.engravingMei();
+        check(count(engraved, "<staffDef ") == 1 && count(engraved, R"(<staff n="1")") == 0, "the hidden staff isn't engraved", engraved);
+        check(count(engraved, R"(staff="2" tstamp="1")") == 1 && count(engraved, R"(staff="2" tstamp="3")") == 1,
+            "its chord symbols go to the staff shown, on their beats", engraved);
+        check(engraves(engraved), "a score with a hidden staff engraves");
+        check(count(piano.mei(), "<staffDef ") == 2, "the score keeps the hidden staff");
+        check(!piano.onHiddenStaff(piano.firstEvent()), "the first event is on a staff shown");
+        check(piano.onHiddenStaff(note), "the treble's notes are hidden");
+        piano.setHidden({ 1 }, true);
+        check(count(piano.engravingMei(), "<harm") == 0, "chord symbols can be hidden too");
+        piano.setHidden({ 1, 2 }, false);
+        check(piano.hiddenStaves().empty(), "one staff stays shown");
+    }
     std::printf("%s\n", failures ? "FAILED" : "all passed");
     (void)last;
     (void)second;

@@ -12,6 +12,8 @@ Rectangle {
     property int fifths: 0
     property bool canPaste: false
     property int scale: 100
+    property var staves: [] // [{n, name, shown}]
+    property bool chordSymbolsShown: true
     signal command(string action, var args)
     signal chordSymbol()
     signal lyrics()
@@ -94,6 +96,32 @@ Rectangle {
             Text { text: "Notation size " + panel.scale + "%"; font.pixelSize: 26; height: 72; verticalAlignment: Text.AlignVCenter; width: 260 }
             Chip { text: "Smaller"; enabled: panel.scale > 60; onClicked: panel.command("zoom", { scale: panel.scale - 15 }) }
             Chip { text: "Larger"; enabled: panel.scale < 160; onClicked: panel.command("zoom", { scale: panel.scale + 15 }) }
+        }
+        // Staves and chord symbols can be hidden, on pages and in PDFs: to
+        // see and play one part
+        Text { text: "Shown, here and in PDFs"; font.pixelSize: 26 }
+        Flow {
+            width: parent.width
+            spacing: 8
+            Repeater {
+                model: panel.staves
+                delegate: Chip {
+                    text: modelData.name
+                    minimumWidth: 110
+                    checked: modelData.shown
+                    onClicked: {
+                        // The last staff shown stays
+                        if (!modelData.shown || panel.staves.filter(staff => staff.shown).length > 1) {
+                            panel.command("showStaff", { n: modelData.n, shown: !modelData.shown })
+                        }
+                    }
+                }
+            }
+            Chip {
+                text: "Chord symbols"
+                checked: panel.chordSymbolsShown
+                onClicked: panel.command("showChords", { shown: !panel.chordSymbolsShown })
+            }
         }
         Text { text: "Clef of this staff"; font.pixelSize: 26 }
         Flow {

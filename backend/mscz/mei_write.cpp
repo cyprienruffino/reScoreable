@@ -437,6 +437,7 @@ struct Writer {
         case Control::Dynam: name = "dynam"; break;
         case Control::Harm: name = "harm"; break;
         case Control::Dir: name = "dir"; break;
+        case Control::Reh: name = "reh"; break;
         case Control::Tempo: name = "tempo"; break;
         case Control::Slur: name = "slur"; break;
         }

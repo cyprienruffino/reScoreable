@@ -6,6 +6,7 @@
 #include <unordered_set>
 #include <cstring>
 #include <sstream>
+#include <charconv>
 
 namespace {
 
@@ -335,9 +336,9 @@ pugi::xml_node Score::ancestor(pugi::xml_node node, const char *name) const
 
 // Time
 
-int Score::measureLength(pugi::xml_node measure) const
+// The meter in force: the last scoreDef before the measure, or the score's
+void Score::meterOf(pugi::xml_node measure, int *meterCount, int *meterUnit) const
 {
-    // The meter in force: the last scoreDef before the measure, or the score's
     int count = 4, unit = 4;
     auto readMeter = [&](pugi::xml_node scoreDef) {
         if (scoreDef.attribute("meter.count")) {
@@ -357,6 +358,14 @@ int Score::measureLength(pugi::xml_node measure) const
             break;
         }
     }
+    *meterCount = count;
+    *meterUnit = unit;
+}
+
+int Score::measureLength(pugi::xml_node measure) const
+{
+    int count = 4, unit = 4;
+    meterOf(measure, &count, &unit);
     if (std::string_view(measure.attribute("metcon").value()) == "false") {
         // A pickup or free measure: as long as its content
         int longest = 0;
@@ -662,6 +671,7 @@ std::string Score::engravingMei() const
     pugi::xml_document copy;
     copy.reset(m_document);
     addPageHeader(copy);
+    hideParts(copy);
     std::ostringstream out;
     copy.save(out, "", pugi::format_raw, pugi::encoding_utf8);
     return out.str();
@@ -807,10 +817,159 @@ std::string Score::excerpt(const std::string &firstMeasure, const std::string &e
             note.attribute("tie").set_value("i");
         }
     }
+    hideParts(copy);
     removeOrphans(copy);
     std::ostringstream out;
     copy.save(out, "", pugi::format_raw, pugi::encoding_utf8);
     return out.str();
+}
+
+// What's shown
+
+void Score::setHidden(const std::set<int> &staves, bool chordSymbols)
+{
+    m_hiddenStaves = staves;
+    m_chordSymbolsHidden = chordSymbols;
+    // Never all of them
+    if (int(m_hiddenStaves.size()) >= int(staffList().size())) {
+        m_hiddenStaves.clear();
+    }
+}
+
+bool Score::onHiddenStaff(const std::string &id) const
+{
+    pugi::xml_node staff = ancestor(byId(id), "staff");
+    return staff && m_hiddenStaves.count(staff.attribute("n").as_int());
+}
+
+std::vector<std::pair<int, std::string>> Score::staffList() const
+{
+    static const std::map<std::string, std::string> clefNames = { { "treble", "Treble" }, { "bass", "Bass" },
+        { "treble8vb", "Treble 8vb" }, { "bass8vb", "Bass 8vb" }, { "alto", "Alto" }, { "tenor", "Tenor" } };
+    std::vector<std::pair<int, std::string>> list;
+    pugi::xml_node firstMeasure = m_document.select_node("//*[local-name()='measure']").node();
+    for (const pugi::xpath_node &found : m_document.select_nodes("//*[local-name()='score']/*[local-name()='scoreDef']//*[local-name()='staffDef']")) {
+        pugi::xml_node def = found.node();
+        const int n = def.attribute("n").as_int();
+        std::string name = def.child("label").text().get();
+        if (name.empty()) {
+            name = def.attribute("label").value();
+        }
+        if (name.empty()) {
+            name = def.child("labelAbbr").text().get();
+        }
+        if (name.empty()) {
+            const std::string shape = def.child("clef") ? def.child("clef").attribute("shape").value() : def.attribute("clef.shape").value();
+            pugi::xml_node staff = firstMeasure.find_child_by_attribute("staff", "n", def.attribute("n").value());
+            const auto clef = clefNames.find(staff ? clefOf(staff) : "");
+            name = shape == "perc" ? "Percussion" : clef != clefNames.end() ? clef->second : "Staff";
+        }
+        list.emplace_back(n, name);
+    }
+    // Two staves of the same name are told apart by their number
+    for (auto &[n, name] : list) {
+        int same = 0;
+        for (const auto &other : list) {
+            same += other.second == name;
+        }
+        if (same > 1) {
+            name += " " + std::to_string(n);
+        }
+    }
+    return list;
+}
+
+// Takes the hidden staves out of an engraving copy, with what's attached to
+// them alone. Chord symbols, tempos and rehearsal marks of a hidden staff go
+// to the top staff shown, at the same beat, unless chord symbols are hidden.
+void Score::hideParts(pugi::xml_node root) const
+{
+    if (m_hiddenStaves.empty() && !m_chordSymbolsHidden) {
+        return;
+    }
+    auto hidden = [&](const char *staves) {
+        std::istringstream in(staves);
+        bool any = false;
+        for (int n; in >> n;) {
+            if (!m_hiddenStaves.count(n)) {
+                return false;
+            }
+            any = true;
+        }
+        return any;
+    };
+    int topShown = 0;
+    for (const auto &[n, name] : staffList()) {
+        if (!m_hiddenStaves.count(n)) {
+            topShown = n;
+            break;
+        }
+    }
+    std::vector<pugi::xml_node> removed;
+    for (const pugi::xpath_node &found : root.select_nodes("//*[local-name()='staffDef']")) {
+        if (m_hiddenStaves.count(found.node().attribute("n").as_int())) {
+            removed.push_back(found.node());
+        }
+    }
+    for (const pugi::xpath_node &found : root.select_nodes("//*[local-name()='measure']")) {
+        pugi::xml_node measure = found.node();
+        int count = 4, unit = 4;
+        meterOf(measure, &count, &unit);
+        for (pugi::xml_node child : measure.children()) {
+            const std::string_view name = child.name();
+            if (name == "harm" && m_chordSymbolsHidden) {
+                removed.push_back(child);
+            } else if (name == "staff" && m_hiddenStaves.count(child.attribute("n").as_int())) {
+                removed.push_back(child);
+            } else if ((name == "harm" || name == "tempo" || name == "reh") && hidden(child.attribute("staff").value())) {
+                // Chord symbols, tempos and rehearsal marks are for everyone:
+                // at their event's beat, on the top staff shown
+                if (!child.attribute("startid")) {
+                    child.attribute("staff").set_value(topShown); // placed by its beat already
+                    continue;
+                }
+                const std::string start = std::string(child.attribute("startid").value()).substr(1);
+                double tstamp = 0;
+                for (pugi::xml_node staff : measure.children("staff")) {
+                    for (pugi::xml_node layer : staff.children("layer")) {
+                        for (const Event &event : events(layer, true)) {
+                            pugi::xml_node note = event.node;
+                            if (start == note.attribute("xml:id").value() || note.find_child_by_attribute("xml:id", start.c_str())) {
+                                tstamp = 1 + double(event.start) * unit / WHOLE;
+                            }
+                        }
+                    }
+                }
+                if (tstamp > 0) {
+                    child.remove_attribute("startid");
+                    child.remove_attribute("tstamp");
+                    char text[32];
+                    const auto end = std::to_chars(text, text + sizeof text, tstamp).ptr;
+                    child.append_attribute("tstamp") = std::string(text, end).c_str();
+                    child.attribute("staff").set_value(topShown);
+                } else {
+                    removed.push_back(child);
+                }
+            } else if (name != "staff" && child.attribute("staff") && hidden(child.attribute("staff").value())) {
+                removed.push_back(child);
+            }
+        }
+    }
+    for (pugi::xml_node node : removed) {
+        node.parent().remove_child(node);
+    }
+    // Staff groups left with nothing in them
+    for (bool again = true; again;) {
+        again = false;
+        for (const pugi::xpath_node &found : root.select_nodes("//*[local-name()='staffGrp']")) {
+            if (!found.node().find_child([](pugi::xml_node n) { return std::strcmp(n.name(), "staffDef") == 0 || std::strcmp(n.name(), "staffGrp") == 0; })
+                && std::strcmp(found.node().parent().name(), "scoreDef") != 0) {
+                found.node().parent().remove_child(found.node());
+                again = true;
+                break;
+            }
+        }
+    }
 }
 
 // Pitch
@@ -1801,11 +1960,18 @@ std::string Score::nextEvent(const std::string &eventId, int direction) const
 
 std::string Score::firstEvent() const
 {
-    const pugi::xpath_node layer = m_document.select_node("//*[local-name()='measure']/*[local-name()='staff']/*[local-name()='layer']");
+    // In the first staff shown
+    pugi::xml_node layer;
+    for (const pugi::xpath_node &found : m_document.select_nodes("(//*[local-name()='measure'])[1]/*[local-name()='staff']/*[local-name()='layer']")) {
+        if (!m_hiddenStaves.count(found.parent().attribute("n").as_int())) {
+            layer = found.node();
+            break;
+        }
+    }
     if (!layer) {
         return "";
     }
-    const std::vector<Event> list = events(layer.node(), true);
+    const std::vector<Event> list = events(layer, true);
     return list.empty() ? "" : list.front().node.attribute("xml:id").value();
 }
 

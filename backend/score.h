@@ -8,6 +8,7 @@
 
 #include "pugixml.hpp"
 
+#include <set>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -96,7 +97,7 @@ public:
     // The next or previous note, chord or rest in the same staff, across
     // measures
     std::string nextEvent(const std::string &eventId, int direction) const;
-    // The first event of the score's first staff
+    // The first event of the score's first staff shown
     std::string firstEvent() const;
     // Describes an element for the frontend: kind, duration, pitch…
     std::string describe(const std::string &id) const;
@@ -108,8 +109,19 @@ public:
     // The ids of the measures, in order
     std::vector<std::string> measureIds() const;
     // The score as engraved: with a page header holding the title and
-    // composer, on the first page only
+    // composer, on the first page only, without the hidden staves
     std::string engravingMei() const;
+
+    // What's shown, on pages and in PDFs: staves (by number) and chord
+    // symbols can be hidden; the score keeps them. At least one staff stays.
+    void setHidden(const std::set<int> &staves, bool chordSymbols);
+    const std::set<int> &hiddenStaves() const { return m_hiddenStaves; }
+    bool chordSymbolsHidden() const { return m_chordSymbolsHidden; }
+    // The staves, top to bottom: their numbers and names (their labels, or
+    // their clefs)
+    std::vector<std::pair<int, std::string>> staffList() const;
+    // Whether an element is on a hidden staff
+    bool onHiddenStaff(const std::string &id) const;
 
     bool undo();
     bool redo();
@@ -133,6 +145,8 @@ private:
 
     // Time in ticks: 1920 per whole note
     int measureLength(pugi::xml_node measure) const;
+    void meterOf(pugi::xml_node measure, int *count, int *unit) const;
+    void hideParts(pugi::xml_node root) const;
     // With intoTuplets, a tuplet's events are listed instead of the tuplet
     std::vector<Event> events(pugi::xml_node layer, bool intoTuplets = false) const;
     int eventLength(pugi::xml_node node) const;
@@ -161,4 +175,6 @@ private:
     int m_nextId = 1;
     std::unordered_set<std::string> m_ids; // ids loaded or given out, so new ones differ
     std::string m_clipboard; // a copied measure
+    std::set<int> m_hiddenStaves;
+    bool m_chordSymbolsHidden = false;
 };

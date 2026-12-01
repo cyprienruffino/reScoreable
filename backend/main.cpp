@@ -28,6 +28,7 @@
 
 #include <iostream>
 #include <locale>
+#include <set>
 
 #include <poll.h>
 
@@ -222,6 +223,7 @@ public:
             }
             // Samples open as new scores, so they aren't changed
             m_path = path.startsWith(scoresDir()) ? path : newScorePath(QString::fromStdString(m_score.title()));
+            loadView();
             m_selected = m_score.firstEvent();
             m_page = 1;
             edited = false;
@@ -238,10 +240,33 @@ public:
             options.pickup = command.value("pickup").toInt(0);
             m_score.create(options);
             m_path = newScorePath(QString::fromStdString(options.title));
+            loadView();
             m_selected = m_score.firstEvent();
             m_page = 1;
             save();
             reengrave();
+            edited = false;
+        } else if (action == "showStaff" || action == "showChords") {
+            // What's shown: not an edit of the score, but kept for it
+            std::set<int> hidden = m_score.hiddenStaves();
+            bool chordsHidden = m_score.chordSymbolsHidden();
+            const bool shown = command.value("shown").toBool();
+            if (action == "showChords") {
+                chordsHidden = !shown;
+            } else if (shown) {
+                hidden.erase(command.value("n").toInt());
+            } else {
+                hidden.insert(command.value("n").toInt());
+            }
+            m_score.setHidden(hidden, chordsHidden);
+            saveView();
+            if (m_selected.empty() || m_score.onHiddenStaff(m_selected)) {
+                m_selected = m_score.firstEvent();
+            }
+            reengrave();
+            if (const int page = m_engraver.pageOf(m_selected); page > 0) {
+                m_page = page;
+            }
             edited = false;
         } else if (action == "zoom") {
             m_engraver.setScale(command.value("scale").toInt(100));
@@ -405,6 +430,33 @@ private:
         }
     }
 
+    // What's shown of each score, kept in the settings by its path
+    void loadView()
+    {
+        const QJsonObject view = m_settings.value("views").toObject().value(m_path).toObject();
+        std::set<int> hidden;
+        for (const QJsonValue &n : view.value("hiddenStaves").toArray()) {
+            hidden.insert(n.toInt());
+        }
+        m_score.setHidden(hidden, view.value("chordSymbolsHidden").toBool());
+    }
+
+    void saveView()
+    {
+        QJsonObject views = m_settings.value("views").toObject();
+        QJsonArray hidden;
+        for (int n : m_score.hiddenStaves()) {
+            hidden.append(n);
+        }
+        if (hidden.isEmpty() && !m_score.chordSymbolsHidden()) {
+            views.remove(m_path);
+        } else {
+            views[m_path] = QJsonObject { { "hiddenStaves", hidden }, { "chordSymbolsHidden", m_score.chordSymbolsHidden() } };
+        }
+        m_settings["views"] = views;
+        writeFile(settingsPath(), QJsonDocument(m_settings).toJson());
+    }
+
     // Whether a page of the last layout, from its first measure to the next
     // page's, is still in the score
     bool pageStillThere(const std::string &first, const std::string &end) const
@@ -492,6 +544,10 @@ private:
         writeFile(layoutPath, QJsonDocument(QJsonObject { { "elements", elementList }, { "staves", staffList } })
                                   .toJson(QJsonDocument::Compact));
 
+        QJsonArray shownStaves; // which are on
+        for (const auto &[n, name] : m_score.staffList()) {
+            shownStaves.append(QJsonObject { { "n", n }, { "name", QString::fromStdString(name) }, { "shown", !m_score.hiddenStaves().count(n) } });
+        }
         const QJsonObject selection = QJsonDocument::fromJson(QByteArray::fromStdString(m_score.describe(m_selected))).object();
         m_appload.send(MSG_STATE, json({ { "title", QString::fromStdString(m_score.title()) },
             { "composer", QString::fromStdString(m_score.composer()) },
@@ -500,7 +556,8 @@ private:
             { "image", imagePath }, { "layout", layoutPath },
             { "selected", QString::fromStdString(m_selected) }, { "selection", selection },
             { "canUndo", m_score.canUndo() }, { "canRedo", m_score.canRedo() },
-            { "canPaste", m_score.hasClipboard() } }));
+            { "canPaste", m_score.hasClipboard() }, { "staves", shownStaves },
+            { "chordSymbolsShown", !m_score.chordSymbolsHidden() } }));
     }
 
     void sendFiles()
@@ -546,7 +603,18 @@ private:
     void exportPdf(QString path)
     {
         if (path.isEmpty()) {
-            path = outputDir + "/" + QString::fromStdString(m_score.title()) + ".pdf";
+            // A part's PDF is named after its staves: "Title (Bass)"
+            QString name = QString::fromStdString(m_score.title());
+            if (!m_score.hiddenStaves().empty()) {
+                QStringList shown;
+                for (const auto &[n, staff] : m_score.staffList()) {
+                    if (!m_score.hiddenStaves().count(n)) {
+                        shown << QString::fromStdString(staff);
+                    }
+                }
+                name += " (" + shown.join(", ") + ")";
+            }
+            path = outputDir + "/" + name + ".pdf";
         }
         if (m_engraver.exportPdf(path)) {
             m_appload.send(MSG_EXPORTED, json({ { "path", path } }));
