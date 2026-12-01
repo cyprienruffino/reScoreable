@@ -46,6 +46,8 @@ Rectangle {
                 verticalAlignment: TextInput.AlignVCenter
                 font.pixelSize: 34
                 clip: true
+                // Lyrics aren't sentences
+                inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
                 onAccepted: panel.lyric(input.text, true)
             }
             TapHandler { onTapped: { input.forceActiveFocus(); Qt.inputMethod.show() } }

@@ -22,8 +22,8 @@ Rectangle {
     MouseArea { anchors.fill: parent }
 
     Column {
-        anchors { fill: parent; margins: 24 }
-        spacing: 14
+        anchors { fill: parent; margins: 20 }
+        spacing: 10
 
         Row {
             width: parent.width
@@ -32,7 +32,7 @@ Rectangle {
         }
         Flow {
             width: parent.width
-            spacing: 10
+            spacing: 8
             Chip { text: "· staccato"; enabled: panel.hasNote; onClicked: panel.command("artic", { artic: "stacc" }) }
             Chip { text: "> accent"; enabled: panel.hasNote; onClicked: panel.command("artic", { artic: "acc" }) }
             Chip { text: "– tenuto"; enabled: panel.hasNote; onClicked: panel.command("artic", { artic: "ten" }) }
@@ -45,7 +45,7 @@ Rectangle {
         }
         Flow {
             width: parent.width
-            spacing: 10
+            spacing: 8
             Repeater {
                 model: ["pp", "p", "mp", "mf", "f", "ff", "sfz"]
                 delegate: Chip {
@@ -60,7 +60,7 @@ Rectangle {
         Text { text: "Measures"; font.pixelSize: 26 }
         Flow {
             width: parent.width
-            spacing: 10
+            spacing: 8
             Chip { text: "Insert before"; enabled: panel.hasEvent; onClicked: panel.command("insertMeasure", {}) }
             Chip { text: "Add at the end"; onClicked: panel.command("addMeasure", {}) }
             Chip { text: "Delete"; enabled: panel.hasEvent; onClicked: panel.command("deleteMeasure", {}) }
@@ -69,17 +69,17 @@ Rectangle {
         }
         Flow {
             width: parent.width
-            spacing: 10
-            Chip { text: "𝄆 start"; enabled: panel.hasEvent; onClicked: panel.command("barline", { barline: "rptstart" }) }
-            Chip { text: "end 𝄇"; enabled: panel.hasEvent; onClicked: panel.command("barline", { barline: "rptend" }) }
-            Chip { text: "double ‖"; enabled: panel.hasEvent; onClicked: panel.command("barline", { barline: "dbl" }) }
+            spacing: 8
+            Chip { text: "|: repeat"; enabled: panel.hasEvent; onClicked: panel.command("barline", { barline: "rptstart" }) }
+            Chip { text: "repeat :|"; enabled: panel.hasEvent; onClicked: panel.command("barline", { barline: "rptend" }) }
+            Chip { text: "double ||"; enabled: panel.hasEvent; onClicked: panel.command("barline", { barline: "dbl" }) }
             Chip { text: "final"; enabled: panel.hasEvent; onClicked: panel.command("barline", { barline: "end" }) }
         }
 
         Text { text: "Clef of this staff"; font.pixelSize: 26 }
         Flow {
             width: parent.width
-            spacing: 10
+            spacing: 8
             Repeater {
                 model: [["treble", "Treble"], ["bass", "Bass"], ["treble8vb", "Treble 8vb"], ["alto", "Alto"], ["tenor", "Tenor"]]
                 delegate: Chip {
@@ -93,7 +93,7 @@ Rectangle {
 
         Text { text: "Key: " + (panel.fifths === 0 ? "no sharps or flats" : Math.abs(panel.fifths) + (panel.fifths > 0 ? " ♯" : " ♭")); font.pixelSize: 26 }
         Row {
-            spacing: 10
+            spacing: 8
             Chip { text: "♭"; width: 96; onClicked: panel.command("key", { fifths: Math.max(-7, panel.fifths - 1) }) }
             Chip { text: "None"; onClicked: panel.command("key", { fifths: 0 }) }
             Chip { text: "♯"; width: 96; onClicked: panel.command("key", { fifths: Math.min(7, panel.fifths + 1) }) }

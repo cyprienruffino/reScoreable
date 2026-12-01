@@ -272,7 +272,7 @@ Rectangle {
     MorePanel {
         id: more
         anchors { left: parent.left; right: parent.right; bottom: statusBar.top }
-        height: 940
+        height: 880
         selection: editor.selection
         fifths: editor.state.fifths || 0
         canPaste: !!editor.state.canPaste
@@ -283,7 +283,9 @@ Rectangle {
 
     LyricsPanel {
         id: lyricsPanel
-        anchors { left: parent.left; right: parent.right; top: topBar.bottom }
+        // Just above the keyboard, so the music being written for stays visible
+        anchors { left: parent.left; right: parent.right }
+        y: editor.height - Math.max(Qt.inputMethod.keyboardRectangle.height, 450) - height
         height: 280
         selection: editor.selection
         onLyric: (text, advance) => editor.command("lyric", { id: editor.state.selected, text: text, advance: advance })
