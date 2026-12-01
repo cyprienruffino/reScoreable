@@ -13,6 +13,7 @@
 #include "score.h"
 
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -90,6 +91,21 @@ public:
     }
 
     void handle(const QJsonObject &command)
+    {
+        QElapsedTimer timer;
+        timer.start();
+        handleCommand(command);
+        // Kept short: the last commands' durations, to see how fast edits are
+        QFile log(outputDir + QStringLiteral("/timing.log"));
+        if (log.size() > 20000) {
+            log.remove();
+        }
+        if (log.open(QIODevice::Append)) {
+            log.write(QStringLiteral("%1 %2 ms\n").arg(command.value("action").toString()).arg(timer.elapsed()).toUtf8());
+        }
+    }
+
+    void handleCommand(const QJsonObject &command)
     {
         const QString action = command.value("action").toString();
         const std::string id = command.value("id").toString().toStdString();

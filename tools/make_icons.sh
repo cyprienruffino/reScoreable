@@ -27,3 +27,16 @@ icon flat E260 96 0.1 40 64
 icon natural E261 96 0.1 40 50
 icon dot E1E7 96 0.16 40 50
 rm -f /tmp/score-icon.svg
+
+# Undo and redo: curved arrows, as the tablet's fonts have no ↶ ↷
+arrow() { # name transform
+    cat > /tmp/score-icon.svg <<SVG
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 100 100">
+<g transform="$2" fill="none" stroke="black" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+<path d="M30 40 H62 A20 20 0 0 1 62 80 H38"/><path d="M42 24 L26 40 L42 56"/></g></svg>
+SVG
+    rsvg-convert -w 96 -h 96 /tmp/score-icon.svg -o "ui/icons/$1.png"
+}
+arrow undo ""
+arrow redo "translate(100,0) scale(-1,1)"
+rm -f /tmp/score-icon.svg

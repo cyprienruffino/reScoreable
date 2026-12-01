@@ -211,8 +211,8 @@ Rectangle {
                 font.pixelSize: 28
             }
             PaletteButton { width: 64; height: 76; text: "›"; enabled: (editor.state.page || 1) < (editor.state.pages || 1); onClicked: editor.command("page", { page: editor.state.page + 1 }) }
-            PaletteButton { width: 76; height: 76; text: "↶"; enabled: !!editor.state.canUndo; onClicked: editor.command("undo", {}) }
-            PaletteButton { width: 76; height: 76; text: "↷"; enabled: !!editor.state.canRedo; onClicked: editor.command("redo", {}) }
+            PaletteButton { width: 76; height: 76; icon: "undo"; enabled: !!editor.state.canUndo; onClicked: editor.command("undo", {}) }
+            PaletteButton { width: 76; height: 76; icon: "redo"; enabled: !!editor.state.canRedo; onClicked: editor.command("redo", {}) }
             Chip { width: 100; text: "PDF"; onClicked: editor.exportPdf() }
         }
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 3; color: "black" }

@@ -17,6 +17,9 @@ Rectangle {
     readonly property int msgExported: 103
     readonly property int msgError: 104
 
+    // AppLoad closes the app when its root item sends this
+    signal close()
+
     property bool ready: false
     property bool editing: false
     property var files: []
@@ -73,6 +76,11 @@ Rectangle {
                 root.layout = root.readJson(message.layout) || { elements: [], staves: [] }
                 root.state = message
                 root.status = ""
+                // The list asked for at startup can come back empty on the
+                // tablet: ask again once the backend has answered
+                if (!root.editing) {
+                    root.command("files")
+                }
                 break
             case root.msgFiles:
                 root.files = message.files
@@ -99,6 +107,7 @@ Rectangle {
         visible: !root.editing
         files: root.files
         onOpen: path => root.openScore(path)
+        onQuit: root.close()
         onCreate: options => root.newScore(options)
     }
 

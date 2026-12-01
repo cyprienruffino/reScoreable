@@ -8,6 +8,7 @@ Rectangle {
     property var files: []
     signal open(string path)
     signal create(var options)
+    signal quit()
 
     // The new score's settings
     property string instrument: "treble"
@@ -38,7 +39,12 @@ Rectangle {
         anchors { fill: parent; margins: 40 }
         spacing: 28
 
-        Text { text: "Scores"; font.pixelSize: 56; font.bold: true }
+        Item {
+            width: parent.width
+            height: 80
+            Text { anchors.verticalCenter: parent.verticalCenter; text: "Scores"; font.pixelSize: 56; font.bold: true }
+            Chip { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: "Close"; onClicked: scores.quit() }
+        }
 
         // Saved scores, newest first, then the samples
         Column {

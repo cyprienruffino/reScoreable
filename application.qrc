@@ -21,5 +21,7 @@
         <file>ui/icons/flat.png</file>
         <file>ui/icons/natural.png</file>
         <file>ui/icons/dot.png</file>
+        <file>ui/icons/undo.png</file>
+        <file>ui/icons/redo.png</file>
     </qresource>
 </RCC>

@@ -21,17 +21,17 @@ Rectangle {
         // on a white disc
         anchors.centerIn: parent
         visible: button.icon !== "" && (button.checked || tap.pressed)
-        width: 80
-        height: 80
-        radius: 40
+        width: Math.min(80, button.width - 12)
+        height: width
+        radius: width / 2
         color: "white"
     }
     Image {
         anchors.centerIn: parent
         visible: button.icon !== ""
         source: button.icon ? "icons/" + button.icon + ".png" : ""
-        width: 86
-        height: 86
+        width: Math.min(86, button.width - 6)
+        height: Math.min(86, button.height - 6)
         smooth: true
     }
     Text {
