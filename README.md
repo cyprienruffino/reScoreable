@@ -1,6 +1,6 @@
 # reScoreable
 
-A music score editor for the reMarkable Paper Pro Move, as an
+A music score editor for the reMarkable Paper Pro and Paper Pro Move, as an
 [AppLoad](https://github.com/asivery/rm-appload) app. Write notes with the
 pen, read and edit MuseScore files, export PDFs.
 
@@ -39,11 +39,14 @@ it keeps). An edit takes about 0.15 s, even on long scores.
 
 ## Installing
 
-You need a Paper Pro Move in developer mode, with
+You need a reMarkable Paper Pro or Paper Pro Move in developer mode, with
 [xovi](https://github.com/asivery/xovi) and
 [AppLoad](https://github.com/asivery/rm-appload) installed. reScoreable is
-built against the tablet's Qt 6.10 (software 3.2x); it hasn't been tried on
-other models.
+built for the Paper Pro family, against the tablet's Qt 6.10. It's tested on
+the Paper Pro Move; on the Paper Pro, its screens were checked at that
+tablet's resolution but not on the device itself. If you try it there,
+please say how it went in an
+[issue](https://github.com/cyprienruffino/reScoreable/issues).
 
 1. Download `rescoreable-<version>-aarch64.tar.gz` from the
    [releases](https://github.com/cyprienruffino/reScoreable/releases).
