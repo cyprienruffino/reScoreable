@@ -52,6 +52,22 @@ Rectangle {
         }
     }
 
+    // The first requests: the page size, and the scores
+    function hello() {
+        command("size", { width: Math.round(editor.pageWidth), height: Math.round(editor.pageHeight) })
+        command("files")
+    }
+
+    // The backend's "ready" is lost when it connects before this frontend
+    // has loaded, so say hello until it answers
+    Timer {
+        interval: 1000
+        repeat: true
+        triggeredOnStart: true
+        running: !root.ready
+        onTriggered: root.hello()
+    }
+
     function openScore(path) {
         status = "Opening…"
         editing = true
@@ -71,19 +87,13 @@ Rectangle {
             const message = JSON.parse(contents || "{}")
             switch (type) {
             case root.msgReady:
-                root.ready = true
-                root.command("size", { width: Math.round(editor.pageWidth), height: Math.round(editor.pageHeight) })
-                root.command("files")
+                root.hello()
                 break
             case root.msgState:
+                root.ready = true
                 root.layout = root.readJson(message.layout) || { elements: [], staves: [] }
                 root.state = message
                 root.status = ""
-                // The list asked for at startup can come back empty on the
-                // tablet: ask again once the backend has answered
-                if (!root.editing) {
-                    root.command("files")
-                }
                 break
             case root.msgFiles:
                 root.files = message.files

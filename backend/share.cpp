@@ -320,13 +320,27 @@ QString ShareServer::start(quint16 port)
         stop();
         return {};
     }
-    // The tablet's address on the network
-    for (const QHostAddress &address : QNetworkInterface::allAddresses()) {
-        if (address.protocol() == QAbstractSocket::IPv4Protocol && !address.isLoopback()) {
-            return QStringLiteral("http://%1:%2").arg(address.toString()).arg(port);
+    // The tablet's address on Wi-Fi, or else on another network (USB is
+    // 10.11.99.1)
+    QString fallback;
+    for (const QNetworkInterface &interface : QNetworkInterface::allInterfaces()) {
+        if (!(interface.flags() & QNetworkInterface::IsUp) || (interface.flags() & QNetworkInterface::IsLoopBack)) {
+            continue;
+        }
+        for (const QNetworkAddressEntry &entry : interface.addressEntries()) {
+            if (entry.ip().protocol() != QAbstractSocket::IPv4Protocol) {
+                continue;
+            }
+            const QString url = QStringLiteral("http://%1:%2").arg(entry.ip().toString()).arg(port);
+            if (interface.name().startsWith(QStringLiteral("wlan")) || interface.type() == QNetworkInterface::Wifi) {
+                return url;
+            }
+            if (fallback.isEmpty()) {
+                fallback = url;
+            }
         }
     }
-    return QStringLiteral("http://localhost:%1").arg(port);
+    return fallback.isEmpty() ? QStringLiteral("http://localhost:%1").arg(port) : fallback;
 }
 
 void ShareServer::stop()
