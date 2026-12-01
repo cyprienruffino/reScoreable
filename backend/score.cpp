@@ -1059,6 +1059,93 @@ std::string Score::setKey(const std::string &eventId, int fifths)
     return eventId.empty() ? firstEvent() : eventId;
 }
 
+std::string Score::transposeScore(const std::string &eventId, int semitones)
+{
+    if (semitones == 0) {
+        return "";
+    }
+    // The interval's letter names, for each number of semitones: a minor
+    // third moves C to E♭, not D♯
+    static const int letters[12] = { 0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6 };
+    static const int naturals[7] = { 0, 2, 4, 5, 7, 9, 11 };
+    const int octaves = semitones >= 0 ? semitones / 12 : -((-semitones + 11) / 12);
+    const int within = semitones - octaves * 12;
+    const int steps = letters[within] + octaves * 7;
+
+    snapshot();
+    int fifths = keyFifths() + 7 * within;
+    fifths = ((fifths % 12) + 12) % 12;
+    if (fifths > 6) {
+        fifths -= 12;
+    }
+    pugi::xml_node scoreDef = m_document.select_node("//*[local-name()='scoreDef']").node();
+    scoreDef.remove_attribute("keysig");
+    scoreDef.append_attribute("keysig") = keysig(fifths).c_str();
+
+    auto alterOf = [](const std::string &accid) {
+        if (accid == "s") return 1;
+        if (accid == "f") return -1;
+        if (accid == "ss" || accid == "x") return 2;
+        if (accid == "ff") return -2;
+        return 0;
+    };
+    for (const pugi::xpath_node &found : m_document.select_nodes("//*[local-name()='note']")) {
+        pugi::xml_node note = found.node();
+        const char *letter = std::strchr(LETTERS, note.attribute("pname").value()[0]);
+        if (!letter) {
+            continue;
+        }
+        const int step = noteStep(note);
+        const std::string written = note.attribute("accid").value();
+        const int alter = alterOf(written.empty() ? note.attribute("accid.ges").value() : written);
+        const int midi = (step / 7) * 12 + naturals[step % 7] + alter + semitones;
+        const int newStep = step + steps;
+        const int natural = (newStep / 7) * 12 + naturals[newStep % 7];
+        const int newAlter = std::clamp(midi - natural, -2, 2);
+        static const char *accidentals[5] = { "ff", "f", "n", "s", "ss" };
+        note.remove_attribute("pname");
+        note.remove_attribute("oct");
+        note.remove_attribute("accid");
+        note.remove_attribute("accid.ges");
+        note.append_attribute("pname") = std::string(1, LETTERS[newStep % 7]).c_str();
+        note.append_attribute("oct") = newStep / 7;
+        // Written only where the new key doesn't give it
+        if (newAlter != alterOf(keyAccidental(LETTERS[newStep % 7]))) {
+            note.append_attribute("accid") = accidentals[newAlter + 2];
+        }
+        applyKey(note);
+    }
+    // Chord symbols move too
+    static const char *roots[12] = { "C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
+    auto moveRoot = [&](const std::string &symbol, std::size_t at, std::string *out) -> std::size_t {
+        if (at >= symbol.size() || !std::strchr("ABCDEFG", symbol[at])) {
+            return at;
+        }
+        int value = naturals[std::strchr(LETTERS, std::tolower(symbol[at])) - LETTERS];
+        std::size_t end = at + 1;
+        if (end < symbol.size() && (symbol[end] == '#' || symbol[end] == 'b')) {
+            value += symbol[end] == '#' ? 1 : -1;
+            end++;
+        }
+        *out += roots[(((value + semitones) % 12) + 12) % 12];
+        return end;
+    };
+    for (const pugi::xpath_node &found : m_document.select_nodes("//*[local-name()='harm']")) {
+        const std::string symbol = found.node().text().get();
+        std::string moved;
+        std::size_t at = moveRoot(symbol, 0, &moved);
+        const std::size_t slash = symbol.find('/', at);
+        moved += symbol.substr(at, slash == std::string::npos ? std::string::npos : slash - at);
+        if (slash != std::string::npos) {
+            moved += "/";
+            const std::size_t end = moveRoot(symbol, slash + 1, &moved);
+            moved += symbol.substr(end);
+        }
+        found.node().text().set(moved.c_str());
+    }
+    return eventId.empty() ? firstEvent() : eventId;
+}
+
 // Markings
 
 std::string Score::toggleArticulation(const std::string &eventId, const std::string &artic)

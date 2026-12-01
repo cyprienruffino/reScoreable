@@ -179,6 +179,8 @@ public:
             selected = m_score.deleteMeasure(id);
         } else if (action == "clef") {
             selected = m_score.setClef(id, command.value("clef").toString().toStdString());
+        } else if (action == "transposeScore") {
+            selected = m_score.transposeScore(id, command.value("semitones").toInt());
         } else if (action == "key") {
             selected = m_score.setKey(id, command.value("fifths").toInt());
         } else if (action == "artic") {

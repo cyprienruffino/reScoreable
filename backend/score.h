@@ -59,6 +59,8 @@ public:
     // accidentals
     std::string setClef(const std::string &eventId, const std::string &clef);
     std::string setKey(const std::string &eventId, int fifths);
+    // Moves the whole score by semitones, with its key signature
+    std::string transposeScore(const std::string &eventId, int semitones);
 
     // Markings on the note, chord or rest holding eventId; each toggles.
     // Articulations: "stacc", "acc", "ten", "marc"; dynamics: "pp"… "ff",

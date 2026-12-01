@@ -86,6 +86,12 @@ Rectangle {
             Chip { text: "♭"; width: 96; onClicked: panel.command("key", { fifths: Math.max(-7, panel.fifths - 1) }) }
             Chip { text: "None"; onClicked: panel.command("key", { fifths: 0 }) }
             Chip { text: "♯"; width: 96; onClicked: panel.command("key", { fifths: Math.min(7, panel.fifths + 1) }) }
+            Item { width: 24; height: 1 }
+            Text { text: "Transpose"; font.pixelSize: 26; height: 76; verticalAlignment: Text.AlignVCenter }
+            Chip { text: "−½"; width: 82; onClicked: panel.command("transposeScore", { semitones: -1 }) }
+            Chip { text: "+½"; width: 82; onClicked: panel.command("transposeScore", { semitones: 1 }) }
+            Chip { text: "8va"; width: 82; onClicked: panel.command("transposeScore", { semitones: 12 }) }
+            Chip { text: "8vb"; width: 82; onClicked: panel.command("transposeScore", { semitones: -12 }) }
         }
     }
 }

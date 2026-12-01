@@ -175,6 +175,28 @@ int main()
         check(engraves(m), "lyrics engrave");
     }
 
+    // Transposing
+    {
+        Score t;
+        NewScoreOptions o;
+        o.fifths = 0;
+        t.create(o);
+        // C5 (third space) and F5 (top line) in C major
+        const std::string c = t.setNote(t.firstEvent(), 3, 4, 0);
+        const std::string f = t.setNote(t.nextEvent(c, 1), 0, 4, 0);
+        t.setChordSymbol(c, "C/E");
+        t.transposeScore(c, 3);
+        const std::string m = t.mei();
+        check(count(m, R"(keysig="3f")") == 1, "C up a minor third is E flat major", m);
+        check(count(m, R"(pname="e" oct="5" accid.ges="f")") == 1, "C5 becomes E flat 5, from the key", m);
+        check(count(m, R"(pname="a" oct="5" accid.ges="f")") == 1, "F5 becomes A flat 5", m);
+        check(count(m, ">Eb/G</harm>") == 1, "the chord symbol moves", m);
+        t.transposeScore(c, -3);
+        check(count(t.mei(), R"(keysig="0")") == 1 && count(t.mei(), R"(pname="c" oct="5")") == 1, "and back", t.mei());
+        t.transposeScore(c, 12);
+        check(count(t.mei(), R"(pname="c" oct="6")") == 1, "an octave up", t.mei());
+    }
+
     // Rests follow the beats: a 16th on beat 1 leaves a 16th rest, an eighth
     // rest, then a half and a quarter... in 4/4: 16th, 8th, quarter, half
     {
