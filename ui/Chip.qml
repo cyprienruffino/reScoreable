@@ -5,9 +5,10 @@ Rectangle {
     id: chip
     property string text
     property bool checked: false
+    property int minimumWidth: 140
     signal clicked()
 
-    width: Math.max(140, label.implicitWidth + 40)
+    width: Math.max(minimumWidth, label.implicitWidth + 40)
     height: 72
     radius: 8
     border.width: 3

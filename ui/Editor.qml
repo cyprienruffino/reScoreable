@@ -335,7 +335,7 @@ Rectangle {
     MorePanel {
         id: more
         anchors { left: parent.left; right: parent.right; bottom: statusBar.top }
-        height: 960
+        height: Math.min(contentHeight, statusBar.y - topBar.height)
         selection: editor.selection
         fifths: editor.state.fifths || 0
         canPaste: !!editor.state.canPaste

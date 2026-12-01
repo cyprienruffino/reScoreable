@@ -82,6 +82,15 @@ int main()
     score.setAccidental(added, "n");
     check(count(score.mei(), R"(accid="n")") == 1, "the natural is written", score.mei());
 
+    // The selection tells which markings are on, for the palette
+    score.toggleArticulation(added, "stacc");
+    check(score.describe(added).find(R"("artic":" stacc ")") != std::string::npos, "staccato shows as on", score.describe(added));
+    score.toggleArticulation(added, "stacc");
+    check(score.describe(added).find(R"("artic":"  ")") != std::string::npos, "and off again", score.describe(added));
+    score.toggleFermata(added);
+    check(score.describe(added).find(R"("fermata":true)") != std::string::npos, "the fermata shows as on", score.describe(added));
+    score.toggleFermata(added);
+
     // Undo and redo
     const std::string before = score.mei();
     score.makeRest(added);

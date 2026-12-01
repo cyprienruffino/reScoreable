@@ -1473,7 +1473,8 @@ std::string Score::toggleArticulation(const std::string &eventId, const std::str
         return "";
     }
     snapshot();
-    // @artic holds a space-separated list
+    // @artic holds a space-separated list; imported scores may have <artic>
+    // elements instead
     std::istringstream in(event.attribute("artic").value());
     std::vector<std::string> list;
     bool had = false;
@@ -1483,6 +1484,14 @@ std::string Score::toggleArticulation(const std::string &eventId, const std::str
         } else {
             list.push_back(item);
         }
+    }
+    for (pugi::xml_node element = event.child("artic"); element;) {
+        pugi::xml_node next = element.next_sibling("artic");
+        if (artic == element.attribute("artic").value()) {
+            had = true;
+            event.remove_child(element);
+        }
+        element = next;
     }
     if (!had) {
         list.push_back(artic);
@@ -1838,6 +1847,23 @@ std::string Score::describe(const std::string &id) const
         return out;
     };
     out << R"(,"tempo":")" << escaped(textOf(id, "tempo")) << R"(","text":")" << escaped(textOf(id, "dir")) << '"';
+    // The markings, so the palette shows which are on
+    pugi::xml_node event = eventOf(node);
+    std::string artics = event.attribute("artic").value();
+    for (pugi::xml_node element : event.children("artic")) {
+        artics += std::string(" ") + element.attribute("artic").value();
+    }
+    const std::string start = std::string("#") + event.attribute("xml:id").value();
+    bool slur = false;
+    for (pugi::xml_node found : measure.children("slur")) {
+        slur = slur || start == found.attribute("startid").value();
+    }
+    out << R"(,"artic":")" << escaped(" " + artics + " ") << R"(","fermata":)" << (event.attribute("fermata") ? "true" : "false")
+        << R"(,"slur":)" << (slur ? "true" : "false") << R"(,"triplet":)" << (ancestor(event.parent(), "tuplet") ? "true" : "false")
+        << R"(,"dynamic":")" << escaped(textOf(id, "dynam")) << '"';
+    if (measure) {
+        out << R"(,"barLeft":")" << measure.attribute("left").value() << R"(","barRight":")" << measure.attribute("right").value() << '"';
+    }
     if (staff) {
         out << R"(,"staff":)" << staff.attribute("n").as_int() << R"(,"clef":")" << clefOf(staff) << '"';
     }

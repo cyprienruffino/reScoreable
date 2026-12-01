@@ -20,11 +20,18 @@ Rectangle {
 
     readonly property bool hasEvent: ["note", "chord", "rest", "mRest"].indexOf(selection.kind) >= 0
     readonly property bool hasNote: selection.kind === "note" || selection.kind === "chord"
+    function hasArtic(artic) {
+        return (selection.artic || "").indexOf(" " + artic + " ") >= 0
+    }
 
     // Keeps taps from reaching the page behind
     MouseArea { anchors.fill: parent }
 
+    // As tall as its content
+    readonly property real contentHeight: content.implicitHeight + 40
+
     Column {
+        id: content
         anchors { fill: parent; margins: 20 }
         spacing: 10
 
@@ -36,17 +43,17 @@ Rectangle {
         Flow {
             width: parent.width
             spacing: 8
-            Chip { text: "· staccato"; enabled: panel.hasNote; onClicked: panel.command("artic", { artic: "stacc" }) }
-            Chip { text: "> accent"; enabled: panel.hasNote; onClicked: panel.command("artic", { artic: "acc" }) }
-            Chip { text: "– tenuto"; enabled: panel.hasNote; onClicked: panel.command("artic", { artic: "ten" }) }
-            Chip { text: "^ marcato"; enabled: panel.hasNote; onClicked: panel.command("artic", { artic: "marc" }) }
-            Chip { text: "fermata"; enabled: panel.hasEvent; onClicked: panel.command("fermata", {}) }
-            Chip { text: "slur ⌒"; enabled: panel.hasNote; onClicked: panel.command("slur", {}) }
-            Chip { text: "triplet 3"; enabled: panel.hasEvent; onClicked: panel.command("triplet", {}) }
+            Chip { text: "· staccato"; enabled: panel.hasNote; checked: panel.hasArtic("stacc"); onClicked: panel.command("artic", { artic: "stacc" }) }
+            Chip { text: "> accent"; enabled: panel.hasNote; checked: panel.hasArtic("acc"); onClicked: panel.command("artic", { artic: "acc" }) }
+            Chip { text: "– tenuto"; enabled: panel.hasNote; checked: panel.hasArtic("ten"); onClicked: panel.command("artic", { artic: "ten" }) }
+            Chip { text: "^ marcato"; enabled: panel.hasNote; checked: panel.hasArtic("marc"); onClicked: panel.command("artic", { artic: "marc" }) }
+            Chip { text: "fermata"; enabled: panel.hasEvent; checked: !!panel.selection.fermata; onClicked: panel.command("fermata", {}) }
+            Chip { text: "slur ⌒"; enabled: panel.hasNote; checked: !!panel.selection.slur; onClicked: panel.command("slur", {}) }
+            Chip { text: "triplet 3"; enabled: panel.hasEvent; checked: !!panel.selection.triplet; onClicked: panel.command("triplet", {}) }
             Chip { text: "chord symbol"; enabled: panel.hasEvent; onClicked: panel.chordSymbol() }
             Chip { text: "lyrics"; enabled: panel.hasNote; onClicked: panel.lyrics() }
-            Chip { text: "tempo"; enabled: panel.hasEvent; onClicked: panel.text("tempo", "Tempo, like Allegro or Andante", panel.selection.tempo || "") }
-            Chip { text: "text"; enabled: panel.hasEvent; onClicked: panel.text("dir", "Text above the staff, like rit. or swing", panel.selection.text || "") }
+            Chip { text: "tempo"; enabled: panel.hasEvent; checked: !!panel.selection.tempo; onClicked: panel.text("tempo", "Tempo, like Allegro or Andante", panel.selection.tempo || "") }
+            Chip { text: "text"; enabled: panel.hasEvent; checked: !!panel.selection.text; onClicked: panel.text("dir", "Text above the staff, like rit. or swing", panel.selection.text || "") }
         }
         Flow {
             width: parent.width
@@ -57,6 +64,7 @@ Rectangle {
                     width: 96
                     text: modelData
                     enabled: panel.hasEvent
+                    checked: panel.selection.dynamic === modelData
                     onClicked: panel.command("dynamic", { dynamic: modelData })
                 }
             }
@@ -75,10 +83,10 @@ Rectangle {
         Flow {
             width: parent.width
             spacing: 8
-            Chip { text: "|: repeat"; enabled: panel.hasEvent; onClicked: panel.command("barline", { barline: "rptstart" }) }
-            Chip { text: "repeat :|"; enabled: panel.hasEvent; onClicked: panel.command("barline", { barline: "rptend" }) }
-            Chip { text: "double ||"; enabled: panel.hasEvent; onClicked: panel.command("barline", { barline: "dbl" }) }
-            Chip { text: "final"; enabled: panel.hasEvent; onClicked: panel.command("barline", { barline: "end" }) }
+            Chip { text: "|: repeat"; enabled: panel.hasEvent; checked: panel.selection.barLeft === "rptstart"; onClicked: panel.command("barline", { barline: "rptstart" }) }
+            Chip { text: "repeat :|"; enabled: panel.hasEvent; checked: panel.selection.barRight === "rptend"; onClicked: panel.command("barline", { barline: "rptend" }) }
+            Chip { text: "double ||"; enabled: panel.hasEvent; checked: panel.selection.barRight === "dbl"; onClicked: panel.command("barline", { barline: "dbl" }) }
+            Chip { text: "final"; enabled: panel.hasEvent; checked: panel.selection.barRight === "end"; onClicked: panel.command("barline", { barline: "end" }) }
         }
 
         Row {
@@ -95,6 +103,7 @@ Rectangle {
                 model: [["treble", "Treble"], ["bass", "Bass"], ["treble8vb", "Treble 8vb"], ["bass8vb", "Bass 8vb"], ["alto", "Alto"], ["tenor", "Tenor"]]
                 delegate: Chip {
                     text: modelData[1]
+                    minimumWidth: 110 // all on one row
                     enabled: panel.hasEvent
                     checked: panel.selection.clef === modelData[0]
                     onClicked: panel.command("clef", { clef: modelData[0] })
