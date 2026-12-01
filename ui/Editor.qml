@@ -139,7 +139,8 @@ Rectangle {
             return
         }
         selectedNotWritten = false
-        if (chordMode && hasNote) {
+        // Chords take notes from anywhere: only the pitch counts
+        if (chordMode && (hasNote || selection.kind === "chord")) {
             command("chordNote", { id: state.selected, steps: target.steps })
             return
         }

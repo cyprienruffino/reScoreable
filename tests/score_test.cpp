@@ -67,6 +67,17 @@ int main()
     // Chords, accidentals, ties
     std::string added = score.addToChord(longNote, 2);
     check(count(score.mei(), "<chord") == 1, "a note added to a note makes a chord", score.mei());
+    {
+        // A selected chord takes notes too
+        Score copy;
+        copy.load(score.mei());
+        pugi::xml_document document;
+        const std::string text = copy.mei();
+        document.load_buffer(text.data(), text.size());
+        const std::string chord = document.select_node("//*[local-name()='chord']").node().attribute("xml:id").value();
+        copy.addToChord(chord, 6);
+        check(count(copy.mei(), "<note ") == count(score.mei(), "<note ") + 1, "a note added to a chord joins it", copy.mei());
+    }
     score.setAccidental(added, "n");
     check(count(score.mei(), R"(accid="n")") == 1, "the natural is written", score.mei());
 

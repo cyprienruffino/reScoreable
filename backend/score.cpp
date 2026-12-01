@@ -954,6 +954,9 @@ std::string Score::voiceEvent(const std::string &eventId, int voice)
 std::string Score::addToChord(const std::string &noteId, int stepsFromTopLine)
 {
     pugi::xml_node note = byId(noteId);
+    if (std::strcmp(note.name(), "chord") == 0) {
+        note = note.child("note"); // a chord's notes all take more
+    }
     pugi::xml_node staff = ancestor(note, "staff");
     if (!note || !staff || std::strcmp(note.name(), "note") != 0) {
         return "";
