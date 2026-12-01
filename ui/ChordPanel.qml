@@ -75,9 +75,10 @@ Rectangle {
             Row {
                 id: closeRow
                 spacing: 10
-                Chip { text: "Type…"; onClicked: { panel.visible = false; panel.type(panel.symbol) } }
-                Chip { text: "Remove"; onClicked: { panel.apply(""); panel.visible = false } }
-                Chip { text: "Apply"; onClicked: { panel.apply(panel.symbol); panel.visible = false } }
+                Chip { text: "Cancel"; minimumWidth: 110; onClicked: panel.visible = false }
+                Chip { text: "Type…"; minimumWidth: 110; onClicked: { panel.visible = false; panel.type(panel.symbol) } }
+                Chip { text: "Remove"; minimumWidth: 110; onClicked: { panel.apply(""); panel.visible = false } }
+                Chip { text: "Apply"; minimumWidth: 110; onClicked: { panel.apply(panel.symbol); panel.visible = false } }
             }
         }
         // In the grid: which beat of the measure
