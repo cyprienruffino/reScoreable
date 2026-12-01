@@ -12,6 +12,7 @@
 #include "engraver.h"
 #include "score.h"
 #include "share.h"
+#include "pentool.h"
 #include "mscz/mscz.h"
 
 #include <QDateTime>
@@ -207,6 +208,9 @@ public:
                 m_selected = selected;
             }
             edited = false;
+        } else if (action == "note" && m_pen.eraser()) {
+            // The eraser end deletes what it touches
+            selected = m_score.makeRest(id);
         } else if (action == "note") {
             // In another voice than the event's, the voice's first event in
             // that measure (made on demand)
@@ -415,6 +419,7 @@ private:
     Score m_score;
     Engraver m_engraver;
     ShareServer m_share;
+    PenTool m_pen;
     QString m_path;
     std::string m_selected;
     int m_page = 1;

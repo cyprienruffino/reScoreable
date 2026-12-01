@@ -1,7 +1,9 @@
 // The editor: a page of the score, and the palette.
 //
 // The pen writes: touching a staff with it puts a note of the palette's
-// duration at that pitch, in place of the nearest note or rest. Fingers
+// duration at that pitch, in place of the nearest note or rest; its eraser
+// end turns what it touches into a rest (the backend knows which end is
+// down, from the digitizer). Fingers
 // select (tap a note) and turn pages (tap the page's left or right edge).
 // Palette buttons act on the selected note, or set the duration to write.
 import QtQuick

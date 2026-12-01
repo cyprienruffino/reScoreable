@@ -4,7 +4,7 @@ A music score editor for the reMarkable Paper Pro Move, as an
 [AppLoad](https://github.com/asivery/rm-appload) app (work in progress).
 
 - **Write with the pen**: pick a duration in the palette, touch the staff
-  where the note goes. Measures stay full: a note takes the time it needs
+  where the note goes; the eraser end turns notes back into rests. Measures stay full: a note takes the time it needs
   from what follows, or leaves rests behind, aligned to the beats. The key
   signature applies by itself; eighths and shorter are beamed by beat.
 - **Fingers select and turn pages**: tap a note to select it, the page's
