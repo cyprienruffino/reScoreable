@@ -136,7 +136,6 @@ The tests run on a PC: `cmake -B build-pc -G Ninja && cmake --build build-pc
 - `backend/score.cpp`: the score model: editing commands on the MEI, undo.
 - `backend/share.cpp`: the Wi-Fi page.
 - `backend/mscz/`: MEI ↔ MuseScore conversion.
-- `spike/`: the Verovio benchmark that checked it's fast enough on the tablet.
 - Tests: `ctest` in `build-pc` (the score model, page layouts, the MuseScore
   converter); `build-pc/render` renders an MEI file like the app does.
 

@@ -91,11 +91,6 @@ install(FILES manifest.json icon.png LICENSE ${CMAKE_BINARY_DIR}/resources.rcc D
 install(DIRECTORY ${VEROVIO}/data/ DESTINATION backend/verovio)
 install(DIRECTORY samples DESTINATION backend)
 
-# A benchmark of an edit, stage by stage, on a PC or the tablet
-add_executable(editbench tools/editbench.cpp backend/engraver.cpp backend/score.cpp)
-target_include_directories(editbench PRIVATE backend)
-target_link_libraries(editbench PRIVATE verovio Qt6::Gui Qt6::Svg)
-
 # Tests, on the PC
 if(NOT RM_TABLET)
     enable_testing()
@@ -107,10 +102,11 @@ if(NOT RM_TABLET)
     add_executable(excerpt_test tests/excerpt_test.cpp backend/engraver.cpp backend/score.cpp)
     target_include_directories(excerpt_test PRIVATE backend)
     target_link_libraries(excerpt_test PRIVATE verovio Qt6::Gui Qt6::Svg)
-    add_test(NAME excerpts COMMAND excerpt_test ${VEROVIO}/data "${CMAKE_SOURCE_DIR}/samples/Ode to Joy.mei")
-    add_executable(engraver_reload tests/engraver_reload.cpp backend/engraver.cpp backend/score.cpp)
-    target_include_directories(engraver_reload PRIVATE backend)
-    target_link_libraries(engraver_reload PRIVATE verovio Qt6::Gui Qt6::Svg)
+    foreach(score "samples/Ode to Joy.mei" tests/scores/melody-64.mei tests/scores/piano-100.mei)
+        get_filename_component(name ${score} NAME_WE)
+        string(REPLACE " " "-" name ${name})
+        add_test(NAME excerpts-${name} COMMAND excerpt_test ${VEROVIO}/data "${CMAKE_SOURCE_DIR}/${score}")
+    endforeach()
     add_executable(render tools/render.cpp backend/engraver.cpp)
     target_include_directories(render PRIVATE backend)
     target_link_libraries(render PRIVATE verovio Qt6::Gui Qt6::Svg)
