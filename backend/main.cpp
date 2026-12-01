@@ -179,6 +179,13 @@ public:
             selected = m_score.deleteMeasure(id);
         } else if (action == "clef") {
             selected = m_score.setClef(id, command.value("clef").toString().toStdString());
+        } else if (action == "copyMeasure") {
+            m_score.copyMeasure(id);
+            edited = false;
+        } else if (action == "pasteMeasure") {
+            selected = m_score.pasteMeasure(id);
+        } else if (action == "barline") {
+            selected = m_score.setBarline(id, command.value("barline").toString().toStdString());
         } else if (action == "transposeScore") {
             selected = m_score.transposeScore(id, command.value("semitones").toInt());
         } else if (action == "key") {
@@ -315,7 +322,8 @@ private:
             { "path", m_path }, { "page", m_page }, { "pages", pages },
             { "image", imagePath }, { "layout", layoutPath },
             { "selected", QString::fromStdString(m_selected) }, { "selection", selection },
-            { "canUndo", m_score.canUndo() }, { "canRedo", m_score.canRedo() } }));
+            { "canUndo", m_score.canUndo() }, { "canRedo", m_score.canRedo() },
+            { "canPaste", m_score.hasClipboard() } }));
     }
 
     void sendFiles()

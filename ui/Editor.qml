@@ -272,9 +272,10 @@ Rectangle {
     MorePanel {
         id: more
         anchors { left: parent.left; right: parent.right; bottom: statusBar.top }
-        height: 860
+        height: 940
         selection: editor.selection
         fifths: editor.state.fifths || 0
+        canPaste: !!editor.state.canPaste
         onCommand: (action, args) => editor.command(action, Object.assign({ id: editor.state.selected }, args || {}))
         onChordSymbol: { visible = false; chords.visible = true }
         onLyrics: { visible = false; lyricsPanel.open() }

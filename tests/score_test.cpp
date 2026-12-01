@@ -197,6 +197,31 @@ int main()
         check(count(t.mei(), R"(pname="c" oct="6")") == 1, "an octave up", t.mei());
     }
 
+    // Copying measures and barlines
+    {
+        Score c;
+        c.create({});
+        const std::string a = c.setNote(c.firstEvent(), 4, 2, 0);
+        c.setDynamic(a, "p");
+        check(c.copyMeasure(a), "a measure is copied");
+        // The second measure's measure rest
+        std::string second;
+        for (std::string e = a; !e.empty(); e = c.nextEvent(e, 1)) {
+            if (c.describe(e).find("\"measureN\":2") != std::string::npos) {
+                second = e;
+                break;
+            }
+        }
+        const std::string pasted = c.pasteMeasure(second);
+        const std::string m = c.mei();
+        check(!pasted.empty() && count(m, R"(<note [^>]*dur="2")") == 2 && count(m, "<dynam") == 2, "pasted with its dynamic", m);
+        check(c.load(m) && count(c.mei(), "xml:id=\"" + pasted + "\"") == 1, "pasted ids are unique");
+        c.setBarline(a, "rptstart");
+        c.setBarline(a, "rptend");
+        check(count(c.mei(), R"(left="rptstart")") == 1 && count(c.mei(), R"(right="rptend")") == 1, "repeat barlines", c.mei());
+        check(engraves(c.mei()), "repeats engrave");
+    }
+
     // Rests follow the beats: a 16th on beat 1 leaves a 16th rest, an eighth
     // rest, then a half and a quarter... in 4/4: 16th, 8th, quarter, half
     {

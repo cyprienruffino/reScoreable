@@ -53,6 +53,13 @@ public:
     std::string appendMeasure();
     std::string insertMeasureBefore(const std::string &measureId);
     std::string deleteMeasure(const std::string &measureId);
+    // Copies the measure holding an element, and pastes it over another
+    // measure (with its markings), which must have the same staves
+    bool copyMeasure(const std::string &id);
+    std::string pasteMeasure(const std::string &id);
+    bool hasClipboard() const { return !m_clipboard.empty(); }
+    // Barlines: "rptstart" (left), "rptend", "dbl", "end" or "" (right)
+    std::string setBarline(const std::string &id, const std::string &barline);
 
     // Staff and key: a staff's clef ("treble", "bass"…), the key signature
     // (in fifths); existing notes keep their letters and take the new key's
@@ -133,4 +140,5 @@ private:
     std::vector<std::string> m_undo;
     std::vector<std::string> m_redo;
     int m_nextId = 1;
+    std::string m_clipboard; // a copied measure
 };

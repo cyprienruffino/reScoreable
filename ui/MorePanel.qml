@@ -10,6 +10,7 @@ Rectangle {
 
     property var selection: ({})
     property int fifths: 0
+    property bool canPaste: false
     signal command(string action, var args)
     signal chordSymbol()
     signal lyrics()
@@ -63,6 +64,16 @@ Rectangle {
             Chip { text: "Insert before"; enabled: panel.hasEvent; onClicked: panel.command("insertMeasure", {}) }
             Chip { text: "Add at the end"; onClicked: panel.command("addMeasure", {}) }
             Chip { text: "Delete"; enabled: panel.hasEvent; onClicked: panel.command("deleteMeasure", {}) }
+            Chip { text: "Copy"; enabled: panel.hasEvent; onClicked: panel.command("copyMeasure", {}) }
+            Chip { text: "Paste"; enabled: panel.hasEvent && panel.canPaste; onClicked: panel.command("pasteMeasure", {}) }
+        }
+        Flow {
+            width: parent.width
+            spacing: 10
+            Chip { text: "𝄆 start"; enabled: panel.hasEvent; onClicked: panel.command("barline", { barline: "rptstart" }) }
+            Chip { text: "end 𝄇"; enabled: panel.hasEvent; onClicked: panel.command("barline", { barline: "rptend" }) }
+            Chip { text: "double ‖"; enabled: panel.hasEvent; onClicked: panel.command("barline", { barline: "dbl" }) }
+            Chip { text: "final"; enabled: panel.hasEvent; onClicked: panel.command("barline", { barline: "end" }) }
         }
 
         Text { text: "Clef of this staff"; font.pixelSize: 26 }
