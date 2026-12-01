@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 
@@ -128,10 +129,12 @@ static void compare(const std::string &name, const std::vector<std::string> &a, 
 {
     size_t n = std::max(a.size(), b.size());
     int shown = 0;
+    const char *limitEnv = std::getenv("MSCZ_DIFFS"); // how many differences to show
+    int limit = limitEnv ? std::atoi(limitEnv) : 8;
     for (size_t i = 0; i < n; ++i) {
         std::string x = i < a.size() ? a[i] : "<none>", y = i < b.size() ? b[i] : "<none>";
         if (x != y) {
-            if (shown++ < 8) std::printf("  FAIL %s: line %zu\n    expected: %s\n    got:      %s\n", name.c_str(), i, x.c_str(), y.c_str());
+            if (shown++ < limit) std::printf("  FAIL %s: line %zu\n    expected: %s\n    got:      %s\n", name.c_str(), i, x.c_str(), y.c_str());
         }
     }
     if (shown) ++failures;
@@ -271,8 +274,18 @@ static void museScoreFiles(const std::string &root)
         CHECK(readMei(mei, &s, &w, &err), "MEI output doesn't read: " + err);
         CHECK(!s.measures.empty(), "no measures");
         if (!expected.empty()) {
+            // an MEI file, or another MuseScore file of this directory (MuseScore's own conversion)
+            std::string ext = expected.substr(expected.find_last_of('.') + 1), expectedMei;
+            if (ext == "mscx" || ext == "mscz") {
+                std::string other;
+                bool read = ext == "mscz" ? readMscz(dir + "/" + expected, &other, &err) : !(other = readFile(dir + "/" + expected)).empty();
+                CHECK(read, "cannot read " + expected);
+                expectedMei = mscxToMei(other, &err);
+            } else {
+                expectedMei = readFile(root + "/" + expected);
+            }
             Score e;
-            CHECK(readMei(readFile(root + "/" + expected), &e, &w, &err), "cannot read " + expected);
+            CHECK(readMei(expectedMei, &e, &w, &err), "cannot read " + expected);
             compare(name + " vs " + expected, dump(e), dump(s));
         }
         // and survives a second trip
@@ -304,7 +317,8 @@ int main(int argc, char **argv)
     zipTests();
     apiTests();
     for (const char *f : {"samples/Ode to Joy.mei", "spike/piano-100.mei", "spike/melody-64.mei", "tests/mscz/ties-slurs.mei",
-                          "tests/mscz/tuplets-lyrics.mei", "tests/mscz/harmony-dynamics.mei", "tests/mscz/instruments-voices.mei"})
+                          "tests/mscz/tuplets-lyrics.mei", "tests/mscz/harmony-dynamics.mei", "tests/mscz/instruments-voices.mei",
+                          "tests/mscz/lead-sheet-114.mei"})
         roundTrip(root, f, outDir);
     museScoreFiles(root);
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
