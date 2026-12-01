@@ -1,4 +1,4 @@
-// Score's frontend: the list of scores, and the editor. The backend holds the
+// reScoreable's frontend: the list of scores, and the editor. The backend holds the
 // score, applies edits and draws the pages; this sends it commands and shows
 // what it sends back.
 import QtQuick
@@ -84,7 +84,7 @@ Rectangle {
 
     AppLoad {
         id: backend
-        applicationID: "score"
+        applicationID: "rescoreable" // manifest.json's id
         onMessageReceived: (type, contents) => {
             const message = JSON.parse(contents || "{}")
             switch (type) {
