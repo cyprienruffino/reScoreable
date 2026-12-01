@@ -12,6 +12,8 @@
 #include "engraver.h"
 #include "score.h"
 #include "share.h"
+#include "ink.h"
+#include "pen_strokes.h"
 #include "pentool.h"
 #include "mscz/mscz.h"
 
@@ -24,6 +26,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPolygonF>
+#include <QPainter>
 #include <QRegularExpression>
 
 #include <iostream>
@@ -41,6 +45,8 @@ constexpr int MSG_EXPORTED = 103; // {path}
 constexpr int MSG_ERROR = 104;  // {message}
 constexpr int MSG_SHARING = 105; // {on, url}: sharing over Wi-Fi
 constexpr int MSG_FOLDER = 106; // {path, parent, entries: [{name, path, folder}]}
+constexpr int MSG_STROKE = 107; // a pen stroke while inking: {eraser, points: [x, y, …]} in screen pixels
+constexpr int MSG_INK = 108;    // the page's ink: {strokes: [[x, y, …]], width} in page pixels
 
 namespace {
 
@@ -170,6 +176,8 @@ public:
         if (action == "size") {
             m_width = command.value("width").toInt(954);
             m_height = command.value("height").toInt(1500);
+            m_screenWidth = command.value("screenWidth").toInt(m_screenWidth);
+            m_screenHeight = command.value("screenHeight").toInt(m_screenHeight);
             m_engraver.setPageSize(m_width, m_height);
             edited = false;
         } else if (action == "files") {
@@ -196,6 +204,8 @@ public:
                 const QString target = trash + "/" + QDateTime::currentDateTime().toString("yyyyMMdd-hhmmss ") + QFileInfo(path).fileName();
                 if (!QFile::rename(path, target)) {
                     sendError(QStringLiteral("Couldn't delete %1").arg(QFileInfo(path).completeBaseName()));
+                } else if (QFile::exists(inkPath(path))) {
+                    QFile::rename(inkPath(path), target + ".ink.json");
                 }
             }
             sendFiles();
@@ -224,6 +234,7 @@ public:
             // Samples open as new scores, so they aren't changed
             m_path = path.startsWith(scoresDir()) ? path : newScorePath(QString::fromStdString(m_score.title()));
             loadView();
+            m_ink.load(inkPath(m_path));
             m_selected = m_score.firstEvent();
             m_page = 1;
             edited = false;
@@ -241,11 +252,32 @@ public:
             m_score.create(options);
             m_path = newScorePath(QString::fromStdString(options.title));
             loadView();
+            m_ink.clear();
             m_selected = m_score.firstEvent();
             m_page = 1;
             save();
             reengrave();
             edited = false;
+        } else if (action == "inking") {
+            // The pen draws ink instead of writing notes
+            m_inking = command.value("on").toBool();
+            if (m_inking && m_strokes.fd() == -1) {
+                m_strokes.open(m_screenWidth, m_screenHeight);
+            }
+            return;
+        } else if (action == "ink") {
+            // A stroke drawn on the page, or erased with the eraser end
+            std::vector<float> points;
+            for (const QJsonValue &value : command.value("points").toArray()) {
+                points.push_back(float(value.toDouble()));
+            }
+            const bool changed = command.value("eraser").toBool() ? m_ink.erase(points, m_pageStaves, m_pageElements, 14)
+                                                                  : m_ink.add(points, m_pageStaves, m_pageElements);
+            if (changed && !m_ink.save(inkPath(m_path))) {
+                sendError(QStringLiteral("Couldn't save the ink"));
+            }
+            sendInk();
+            return;
         } else if (action == "showStaff" || action == "showChords") {
             // What's shown: not an edit of the score, but kept for it
             std::set<int> hidden = m_score.hiddenStaves();
@@ -416,6 +448,22 @@ public:
 
     bool engraving() const { return m_engraver.engravingInBackground(); }
 
+    // The pen's strokes, while inking: the frontend places them on the page
+    int strokesFd() const { return m_strokes.fd(); }
+    void readStrokes()
+    {
+        m_strokes.read([this](const rmpen::Stroke &stroke) {
+            if (!m_inking) {
+                return;
+            }
+            QJsonArray points;
+            for (const rmpen::Point &point : stroke.points) {
+                points << point.x << point.y;
+            }
+            m_appload.send(MSG_STROKE, json({ { "eraser", stroke.eraser }, { "points", points } }));
+        });
+    }
+
     void sendError(const QString &message)
     {
         std::cerr << message.toStdString() << std::endl;
@@ -428,6 +476,28 @@ private:
         if (!m_engraver.loadMei(m_score.engravingMei())) {
             sendError(QStringLiteral("Verovio couldn't engrave the score"));
         }
+    }
+
+    // A score's ink is kept beside it, in the ink folder
+    static QString inkPath(const QString &scorePath)
+    {
+        const QString dir = QDir::homePath() + QStringLiteral("/.local/share/score/ink");
+        QDir().mkpath(dir);
+        return dir + "/" + QFileInfo(scorePath).fileName() + ".json";
+    }
+
+    // The page's ink, placed on its staves
+    void sendInk()
+    {
+        QJsonArray strokes;
+        for (const std::vector<float> &stroke : m_ink.place(m_pageStaves, m_pageElements)) {
+            QJsonArray points;
+            for (float value : stroke) {
+                points.append(value);
+            }
+            strokes.append(points);
+        }
+        m_appload.send(MSG_INK, json({ { "strokes", strokes }, { "width", Ink::lineWidth(m_pageStaves) } }));
     }
 
     // What's shown of each score, kept in the settings by its path
@@ -509,6 +579,8 @@ private:
         std::vector<PageElement> elements;
         std::vector<PageStaff> staves;
         const QImage image = m_engraver.renderPage(m_page, &elements, &staves);
+        m_pageStaves = staves;
+        m_pageElements = elements;
 
         // New file names each time, so the frontend doesn't show cached ones
         for (const QString &old : QDir(outputDir).entryList({ "page-*" })) {
@@ -558,6 +630,7 @@ private:
             { "canUndo", m_score.canUndo() }, { "canRedo", m_score.canRedo() },
             { "canPaste", m_score.hasClipboard() }, { "staves", shownStaves },
             { "chordSymbolsShown", !m_score.chordSymbolsHidden() } }));
+        sendInk();
     }
 
     void sendFiles()
@@ -616,7 +689,24 @@ private:
             }
             path = outputDir + "/" + name + ".pdf";
         }
-        if (m_engraver.exportPdf(path)) {
+        const auto drawInk = [this](QPainter &painter, const std::vector<PageStaff> &staves, const std::vector<PageElement> &elements) {
+            painter.save();
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setPen(QPen(Qt::black, Ink::lineWidth(staves), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            for (const std::vector<float> &stroke : m_ink.place(staves, elements)) {
+                QPolygonF line;
+                for (size_t i = 0; i + 1 < stroke.size(); i += 2) {
+                    line << QPointF(stroke[i], stroke[i + 1]);
+                }
+                if (line.size() == 1) {
+                    painter.drawPoint(line.front());
+                } else {
+                    painter.drawPolyline(line);
+                }
+            }
+            painter.restore();
+        };
+        if (m_engraver.exportPdf(path, drawInk)) {
             m_appload.send(MSG_EXPORTED, json({ { "path", path } }));
         } else {
             sendError(QStringLiteral("Couldn't write %1").arg(path));
@@ -628,6 +718,13 @@ private:
     Engraver m_engraver;
     ShareServer m_share;
     PenTool m_pen;
+    Ink m_ink;
+    std::vector<PageStaff> m_pageStaves; // the current page's, to place ink on
+    std::vector<PageElement> m_pageElements;
+    rmpen::StrokeReader m_strokes;      // the pen's strokes, for ink
+    bool m_inking = false;
+    int m_screenWidth = 954;
+    int m_screenHeight = 1696;
     QJsonObject m_settings;
     QString m_path;
     std::string m_selected;
@@ -668,10 +765,17 @@ int main(int argc, char *argv[])
     appload::Message message;
     for (;;) {
         // While the layout is redone in the background, wakes up to show it
-        pollfd waiting { appload.fd(), POLLIN, 0 };
-        if (poll(&waiting, 1, editor.engraving() ? 20 : -1) == 0) {
+        pollfd waiting[2] = { { appload.fd(), POLLIN, 0 }, { editor.strokesFd(), POLLIN, 0 } };
+        const int ready = poll(waiting, editor.strokesFd() == -1 ? 1 : 2, editor.engraving() ? 20 : -1);
+        if (ready == 0) {
             editor.idle();
             continue;
+        }
+        if (editor.strokesFd() != -1 && (waiting[1].revents & POLLIN)) {
+            editor.readStrokes();
+        }
+        if (!(waiting[0].revents & (POLLIN | POLLHUP | POLLERR))) {
+            continue; // only the pen
         }
         if (!appload.receive(&message)) {
             break;

@@ -397,30 +397,10 @@ std::string Engraver::pageSvg(vrv::Toolkit &toolkit, int page)
     return svg;
 }
 
-QImage Engraver::renderPage(int page, std::vector<PageElement> *elements, std::vector<PageStaff> *staves)
+// Where a page's elements and staves are, in a drawing of it of this size
+void Engraver::readLayout(const std::string &svg, QSvgRenderer &renderer, double width, double height,
+    std::vector<PageElement> *elements, std::vector<PageStaff> *staves)
 {
-    // The excerpt's first page if it's this one, else the full layout's
-    std::string svg;
-    if (m_windowPage == page) {
-        svg = pageSvg(*m_window, 1);
-    } else {
-        waitForBackground();
-        svg = pageSvg(*m_toolkit, page);
-    }
-    QElapsedTimer timer;
-    timer.start();
-    QSvgRenderer renderer(QByteArray::fromStdString(svg));
-    timings.parse = timer.nsecsElapsed() / 1e6;
-    timer.restart();
-    QImage image(m_width, m_height, QImage::Format_Grayscale8);
-    image.fill(Qt::white);
-    QPainter painter(&image);
-    painter.setRenderHint(QPainter::Antialiasing);
-    renderer.render(&painter, QRectF(0, 0, m_width, m_height));
-    painter.end();
-    timings.draw = timer.nsecsElapsed() / 1e6;
-    timer.restart();
-
     if (elements || staves) {
         if (elements) {
             elements->clear();
@@ -429,8 +409,8 @@ QImage Engraver::renderPage(int page, std::vector<PageElement> *elements, std::v
             staves->clear();
         }
         const QRectF box = renderer.viewBoxF();
-        const double sx = box.width() > 0 ? m_width / box.width() : 1;
-        const double sy = box.height() > 0 ? m_height / box.height() : 1;
+        const double sx = box.width() > 0 ? width / box.width() : 1;
+        const double sy = box.height() > 0 ? height / box.height() : 1;
         auto toImage = [&](const QRectF &r) {
             return QRectF((r.x() - box.x()) * sx, (r.y() - box.y()) * sy, r.width() * sx, r.height() * sy);
         };
@@ -479,6 +459,33 @@ QImage Engraver::renderPage(int page, std::vector<PageElement> *elements, std::v
         };
         walk(walk, document.child("svg"), "", "", 1);
     }
+}
+
+QImage Engraver::renderPage(int page, std::vector<PageElement> *elements, std::vector<PageStaff> *staves)
+{
+    // The excerpt's first page if it's this one, else the full layout's
+    std::string svg;
+    if (m_windowPage == page) {
+        svg = pageSvg(*m_window, 1);
+    } else {
+        waitForBackground();
+        svg = pageSvg(*m_toolkit, page);
+    }
+    QElapsedTimer timer;
+    timer.start();
+    QSvgRenderer renderer(QByteArray::fromStdString(svg));
+    timings.parse = timer.nsecsElapsed() / 1e6;
+    timer.restart();
+    QImage image(m_width, m_height, QImage::Format_Grayscale8);
+    image.fill(Qt::white);
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::Antialiasing);
+    renderer.render(&painter, QRectF(0, 0, m_width, m_height));
+    painter.end();
+    timings.draw = timer.nsecsElapsed() / 1e6;
+    timer.restart();
+
+    readLayout(svg, renderer, m_width, m_height, elements, staves);
     timings.elements = timer.nsecsElapsed() / 1e6;
     return image;
 }
@@ -489,7 +496,7 @@ int Engraver::pageOf(const std::string &id)
     return m_toolkit->GetPageWithElement(id);
 }
 
-bool Engraver::exportPdf(const QString &path)
+bool Engraver::exportPdf(const QString &path, const PdfOverlay &overlay)
 {
     waitForBackground();
     // A4, in Verovio's tenths of a millimetre
@@ -509,8 +516,15 @@ bool Engraver::exportPdf(const QString &path)
             if (page > 1) {
                 writer.newPage();
             }
-            QSvgRenderer renderer(QByteArray::fromStdString(pageSvg(*m_toolkit, page)));
+            const std::string svg = pageSvg(*m_toolkit, page);
+            QSvgRenderer renderer(QByteArray::fromStdString(svg));
             renderer.render(&painter, target);
+            if (overlay) {
+                std::vector<PageStaff> staves;
+                std::vector<PageElement> elements;
+                readLayout(svg, renderer, target.width(), target.height(), &elements, &staves);
+                overlay(painter, staves, elements);
+            }
         }
         ok = painter.end();
     }

@@ -7,11 +7,15 @@
 #include <QString>
 
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <set>
 #include <string>
 #include <thread>
 #include <vector>
+
+class QPainter;
+class QSvgRenderer;
 
 namespace vrv {
 class Toolkit;
@@ -92,11 +96,15 @@ public:
     int pageOf(const std::string &id);
 
     // Lays the score out on A4 and writes it as a vector PDF; the screen layout
-    // is restored afterwards
-    bool exportPdf(const QString &path);
+    // is restored afterwards. The overlay draws over each page, given where
+    // its staves and elements are.
+    using PdfOverlay = std::function<void(QPainter &, const std::vector<PageStaff> &, const std::vector<PageElement> &)>;
+    bool exportPdf(const QString &path, const PdfOverlay &overlay = {});
 
 private:
     std::string pageSvg(vrv::Toolkit &toolkit, int page);
+    static void readLayout(const std::string &svg, QSvgRenderer &renderer, double width, double height,
+        std::vector<PageElement> *elements, std::vector<PageStaff> *staves);
     void applyOptions(int width, int height, int scale);
     void applyOptions(vrv::Toolkit &toolkit, int width, int height, int scale, bool header);
     void findPageStarts();

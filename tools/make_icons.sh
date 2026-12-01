@@ -48,3 +48,12 @@ cat > /tmp/score-icon.svg <<SVG
 SVG
 rsvg-convert -w 96 -h 96 /tmp/score-icon.svg -o ui/icons/select.png
 rm -f /tmp/score-icon.svg
+
+# Ink: a pencil
+cat > /tmp/score-icon.svg <<SVG
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 100 100">
+<g transform="rotate(45 50 50)"><path d="M42 14 H58 V68 L50 84 L42 68 Z" fill="none" stroke="black" stroke-width="6" stroke-linejoin="round"/>
+<path d="M42 26 H58" stroke="black" stroke-width="6"/><path d="M47 76 L50 84 L53 76 Z" fill="black"/></g></svg>
+SVG
+rsvg-convert -w 96 -h 96 /tmp/score-icon.svg -o ui/icons/ink.png
+rm -f /tmp/score-icon.svg

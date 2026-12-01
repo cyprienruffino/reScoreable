@@ -9,7 +9,7 @@ Rectangle {
     property bool checked: false
     signal clicked()
 
-    width: 86
+    width: 78 // eleven in a row on the Move's screen
     height: 94
     radius: 8
     border.width: 3

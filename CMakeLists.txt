@@ -67,7 +67,7 @@ endif()
 add_subdirectory(backend/mscz) # MuseScore import/export, the `mscz` library
 
 # The backend, started by AppLoad as backend/entry
-add_executable(entry backend/main.cpp backend/engraver.cpp backend/score.cpp backend/share.cpp)
+add_executable(entry backend/main.cpp backend/engraver.cpp backend/ink.cpp backend/score.cpp backend/share.cpp)
 target_include_directories(entry PRIVATE backend)
 target_link_libraries(entry PRIVATE verovio mscz Qt6::Gui Qt6::Svg Qt6::Network)
 

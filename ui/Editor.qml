@@ -28,11 +28,43 @@ Rectangle {
     property int dots: 0
     property bool chordMode: false
     property int voice: 1
-    // With the select tool, the pen selects like a finger instead of writing
+    // With the select tool, the pen selects like a finger instead of writing;
+    // with the ink tool, it draws freehand. One at a time.
     property bool selecting: false
+    property bool inking: false
+    onSelectingChanged: if (selecting) inking = false
+    onInkingChanged: {
+        if (inking) {
+            selecting = false
+        }
+        command("inking", { on: inking })
+    }
+    // The page's ink: {strokes: [[x, y, …]], width}, in page pixels
+    property var ink: ({ strokes: [], width: 1.5 })
+    onInkChanged: inkLayer.requestPaint()
+
+    // A stroke from the backend, in screen pixels: drawn ink is shown at once
+    // and sent back placed on the page; the eraser end removes the strokes it
+    // passes over
+    function inkStroke(stroke) {
+        if (!inking) {
+            return
+        }
+        if (stroke.eraser) {
+            const points = []
+            for (let i = 0; i + 1 < stroke.points.length; i += 2) {
+                const point = inkInput.mapFromGlobal(stroke.points[i], stroke.points[i + 1])
+                points.push(point.x, point.y)
+            }
+            command("ink", { points: points, eraser: true })
+        } else {
+            inkInput.addScreenStroke(stroke.points, false)
+        }
+    }
     // Reading: the page fills the screen, taps turn pages
     property bool reading: false
-    onReadingChanged: Qt.callLater(() => command("size", { width: Math.round(pageArea.width), height: Math.round(pageArea.height) }))
+    onReadingChanged: Qt.callLater(() => command("size", { width: Math.round(pageArea.width), height: Math.round(pageArea.height),
+        screenWidth: Math.round(editor.width), screenHeight: Math.round(editor.height) }))
     // Palette durations change the selection only after selecting it (with a
     // finger or the select tool), so they don't change what the pen just wrote
     property bool selectedNotWritten: false
@@ -262,6 +294,50 @@ Rectangle {
             smooth: false
         }
 
+        // The ink, thin, over the music
+        Canvas {
+            id: inkLayer
+            anchors.fill: parent
+            onPaint: {
+                const ctx = getContext("2d")
+                ctx.clearRect(0, 0, width, height)
+                ctx.strokeStyle = "black"
+                ctx.lineWidth = editor.ink.width || 1.5
+                ctx.lineCap = "round"
+                ctx.lineJoin = "round"
+                for (const stroke of editor.ink.strokes || []) {
+                    ctx.beginPath()
+                    ctx.moveTo(stroke[0], stroke[1])
+                    for (let i = 2; i + 1 < stroke.length; i += 2) {
+                        ctx.lineTo(stroke[i], stroke[i + 1])
+                    }
+                    if (stroke.length === 2) {
+                        ctx.lineTo(stroke[0] + 0.5, stroke[1] + 0.5)
+                    }
+                    ctx.stroke()
+                }
+            }
+        }
+        // While inking, the pen writes with xochitl's own ink, as fast as in a
+        // notebook; each finished stroke goes to the backend, which places it
+        NativeInk {
+            id: inkInput
+            anchors.fill: parent
+            visible: editor.inking && !editor.reading
+            lineWidth: editor.ink.width || 1.5
+            nativeLineThickness: 1
+            onStrokesEdited: {
+                if (strokes.length === 0) {
+                    return
+                }
+                const drawn = strokes
+                strokes = []
+                for (const points of drawn) {
+                    editor.command("ink", { points: points, eraser: false })
+                }
+            }
+        }
+
         // The selection
         Rectangle {
             readonly property var element: editor.elementById(editor.state.selected || "")
@@ -278,6 +354,7 @@ Rectangle {
         // The pen arrives as mouse events, fingers as touches
         TapHandler {
             acceptedDevices: PointerDevice.Mouse | PointerDevice.Stylus
+            enabled: !editor.inking
             onTapped: point => editor.penTap(point.position.x, point.position.y)
         }
         TapHandler {
@@ -393,6 +470,7 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 8
             PaletteButton { icon: "select"; checked: editor.selecting; onClicked: editor.selecting = !editor.selecting }
+            PaletteButton { icon: "ink"; checked: editor.inking; onClicked: editor.inking = !editor.inking }
             PaletteButton { icon: "whole"; checked: editor.duration === 1; onClicked: editor.chooseDuration(1) }
             PaletteButton { icon: "half"; checked: editor.duration === 2; onClicked: editor.chooseDuration(2) }
             PaletteButton { icon: "quarter"; checked: editor.duration === 4; onClicked: editor.chooseDuration(4) }

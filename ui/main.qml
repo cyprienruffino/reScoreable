@@ -18,6 +18,8 @@ Rectangle {
     readonly property int msgError: 104
     readonly property int msgSharing: 105
     readonly property int msgFolder: 106
+    readonly property int msgStroke: 107
+    readonly property int msgInk: 108
 
     // AppLoad closes the app when its root item sends this
     signal close()
@@ -56,7 +58,8 @@ Rectangle {
 
     // The first requests: the page size, and the scores
     function hello() {
-        command("size", { width: Math.round(editor.pageWidth), height: Math.round(editor.pageHeight) })
+        command("size", { width: Math.round(editor.pageWidth), height: Math.round(editor.pageHeight),
+            screenWidth: Math.round(root.width), screenHeight: Math.round(root.height) })
         command("files")
     }
 
@@ -110,6 +113,12 @@ Rectangle {
                     root.exporting = false
                     toast.show(message.message)
                 }
+                break
+            case root.msgStroke:
+                editor.inkStroke(message)
+                break
+            case root.msgInk:
+                editor.ink = message
                 break
             case root.msgFolder:
                 browser.show(message)
