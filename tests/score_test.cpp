@@ -222,6 +222,37 @@ int main()
         check(engraves(c.mei()), "repeats engrave");
     }
 
+    // Tempo and staff text
+    {
+        Score t;
+        t.create({});
+        const std::string a = t.setNote(t.firstEvent(), 4, 4, 0);
+        t.setText(a, "tempo", "Allegro");
+        t.setText(a, "dir", "dolce");
+        check(t.textOf(a, "tempo") == "Allegro" && t.textOf(a, "dir") == "dolce", "texts read back", t.mei());
+        t.setText(a, "tempo", "Andante");
+        check(count(t.mei(), "<tempo") == 1 && t.textOf(a, "tempo") == "Andante", "a tempo replaces another", t.mei());
+        check(engraves(t.mei()), "texts engrave");
+    }
+
+    // A pickup measure
+    {
+        Score p;
+        NewScoreOptions o;
+        o.pickup = 4;
+        o.measures = 2;
+        p.create(o);
+        const std::string first = p.firstEvent();
+        const std::string half = p.setNote(first, 4, 2, 0);
+        check(count(p.mei(), R"(metcon="false")") == 1 && count(p.mei(), R"(<note [^>]*dur="4")") == 1,
+            "a note in a quarter pickup stays a quarter", p.mei());
+        p.appendMeasure();
+        check(count(p.mei(), R"(<measure [^>]*n="3")") == 1 && count(p.mei(), R"(<measure [^>]*n="0")") == 1,
+            "measures are numbered from 0 after a pickup", p.mei());
+        check(engraves(p.mei()), "the pickup engraves");
+        (void)half;
+    }
+
     // Rests follow the beats: a 16th on beat 1 leaves a 16th rest, an eighth
     // rest, then a half and a quarter... in 4/4: 16th, 8th, quarter, half
     {

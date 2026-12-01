@@ -11,9 +11,11 @@ Rectangle {
     property var selection: ({})
     property int fifths: 0
     property bool canPaste: false
+    property int scale: 100
     signal command(string action, var args)
     signal chordSymbol()
     signal lyrics()
+    signal text(string kind, string label, string current)
 
     readonly property bool hasEvent: ["note", "chord", "rest", "mRest"].indexOf(selection.kind) >= 0
     readonly property bool hasNote: selection.kind === "note" || selection.kind === "chord"
@@ -42,6 +44,8 @@ Rectangle {
             Chip { text: "triplet 3"; enabled: panel.hasEvent; onClicked: panel.command("triplet", {}) }
             Chip { text: "chord symbol"; enabled: panel.hasEvent; onClicked: panel.chordSymbol() }
             Chip { text: "lyrics"; enabled: panel.hasNote; onClicked: panel.lyrics() }
+            Chip { text: "tempo"; enabled: panel.hasEvent; onClicked: panel.text("tempo", "Tempo, like Allegro or Andante", panel.selection.tempo || "") }
+            Chip { text: "text"; enabled: panel.hasEvent; onClicked: panel.text("dir", "Text above the staff, like rit. or swing", panel.selection.text || "") }
         }
         Flow {
             width: parent.width
@@ -76,6 +80,12 @@ Rectangle {
             Chip { text: "final"; enabled: panel.hasEvent; onClicked: panel.command("barline", { barline: "end" }) }
         }
 
+        Row {
+            spacing: 8
+            Text { text: "Notation size " + panel.scale + "%"; font.pixelSize: 26; height: 72; verticalAlignment: Text.AlignVCenter; width: 260 }
+            Chip { text: "Smaller"; enabled: panel.scale > 60; onClicked: panel.command("zoom", { scale: panel.scale - 15 }) }
+            Chip { text: "Larger"; enabled: panel.scale < 160; onClicked: panel.command("zoom", { scale: panel.scale + 15 }) }
+        }
         Text { text: "Clef of this staff"; font.pixelSize: 26 }
         Flow {
             width: parent.width

@@ -178,6 +178,14 @@ void Score::create(const NewScoreOptions &options)
         mei << "/>";
     }
     mei << "</staffGrp></scoreDef><section>";
+    // A pickup measure is numbered 0 and as long as its content
+    if (options.pickup > 0) {
+        mei << R"(<measure n="0" metcon="false">)";
+        for (std::size_t i = 0; i < clefs.size(); i++) {
+            mei << R"(<staff n=")" << i + 1 << R"("><layer n="1"><rest dur=")" << options.pickup << R"("/></layer></staff>)";
+        }
+        mei << "</measure>";
+    }
     for (int m = 1; m <= std::max(1, options.measures); m++) {
         mei << R"(<measure n=")" << m << '"' << (m == options.measures ? R"( right="end")" : "") << ">";
         for (std::size_t i = 0; i < clefs.size(); i++) {
@@ -594,7 +602,7 @@ void Score::beamAll()
     }
     // Slurs and dynamics whose notes are gone go too
     std::vector<pugi::xml_node> orphans;
-    for (const pugi::xpath_node &found : m_document.select_nodes("//*[local-name()='slur' or local-name()='dynam' or local-name()='tie' or local-name()='hairpin' or local-name()='harm']")) {
+    for (const pugi::xpath_node &found : m_document.select_nodes("//*[local-name()='slur' or local-name()='dynam' or local-name()='tie' or local-name()='hairpin' or local-name()='harm' or local-name()='tempo' or local-name()='dir']")) {
         for (const char *name : { "startid", "endid" }) {
             const std::string ref = found.node().attribute(name).value();
             if (!ref.empty() && !byId(ref.substr(1))) {
@@ -917,6 +925,17 @@ std::string Score::toggleTie(const std::string &noteId)
     return noteId;
 }
 
+// Numbers measures from 1, or from 0 after a pickup
+void Score::renumber(pugi::xml_node section)
+{
+    pugi::xml_node first = section.child("measure");
+    int n = std::string_view(first.attribute("metcon").value()) == "false" ? 0 : 1;
+    for (pugi::xml_node m : section.children("measure")) {
+        m.remove_attribute("n");
+        m.append_attribute("n") = n++;
+    }
+}
+
 pugi::xml_node Score::eventOf(pugi::xml_node node) const
 {
     return std::strcmp(node.parent().name(), "chord") == 0 ? node.parent() : node;
@@ -942,12 +961,7 @@ pugi::xml_node Score::newMeasure(pugi::xml_node like, pugi::xml_node before, std
             *first = rest.attribute("xml:id").value();
         }
     }
-    // Renumber
-    int n = 1;
-    for (pugi::xml_node m : section.children("measure")) {
-        m.remove_attribute("n");
-        m.append_attribute("n") = n++;
-    }
+    renumber(section);
     return measure;
 }
 
@@ -1002,12 +1016,7 @@ std::string Score::deleteMeasure(const std::string &measureId)
         neighbour.append_attribute("right") = right.c_str();
     }
     section.remove_child(measure);
-    // Renumber
-    int n = 1;
-    for (pugi::xml_node m : section.children("measure")) {
-        m.remove_attribute("n");
-        m.append_attribute("n") = n++;
-    }
+    renumber(section);
     beamAll();
     pugi::xml_node layer = neighbour.child("staff").child("layer");
     const std::vector<Event> list = events(layer);
@@ -1406,6 +1415,47 @@ std::string Score::setChordSymbol(const std::string &eventId, const std::string 
     return eventId;
 }
 
+std::string Score::textOf(const std::string &eventId, const std::string &kind) const
+{
+    pugi::xml_node event = eventOf(byId(eventId));
+    pugi::xml_node measure = ancestor(event, "measure");
+    const std::string start = std::string("#") + event.attribute("xml:id").value();
+    for (pugi::xml_node text : measure.children(kind.c_str())) {
+        if (start == text.attribute("startid").value()) {
+            return text.text().get();
+        }
+    }
+    return "";
+}
+
+std::string Score::setText(const std::string &eventId, const std::string &kind, const std::string &text)
+{
+    pugi::xml_node event = eventOf(byId(eventId));
+    pugi::xml_node measure = ancestor(event, "measure");
+    pugi::xml_node staff = ancestor(event, "staff");
+    if (!measure || !staff || !isEvent(event.name()) || (kind != "tempo" && kind != "dir")) {
+        return "";
+    }
+    snapshot();
+    const std::string start = std::string("#") + event.attribute("xml:id").value();
+    for (pugi::xml_node node = measure.child(kind.c_str()); node;) {
+        pugi::xml_node next = node.next_sibling(kind.c_str());
+        if (start == node.attribute("startid").value()) {
+            measure.remove_child(node);
+        }
+        node = next;
+    }
+    if (!text.empty()) {
+        pugi::xml_node node = measure.append_child(kind.c_str());
+        node.append_attribute("xml:id") = newId().c_str();
+        node.append_attribute("staff") = staff.attribute("n").value();
+        node.append_attribute("startid") = start.c_str();
+        node.append_attribute("place") = "above";
+        node.text().set(text.c_str());
+    }
+    return eventId;
+}
+
 std::string Score::lyricOf(const std::string &noteId) const
 {
     pugi::xml_node event = eventOf(byId(noteId));
@@ -1549,6 +1599,17 @@ std::string Score::describe(const std::string &id) const
         }
         out << R"(,"lyric":")" << lyric << '"';
     }
+    auto escaped = [](const std::string &text) {
+        std::string out;
+        for (char c : text) {
+            if (c == '"' || c == '\\') {
+                out += '\\';
+            }
+            out += c;
+        }
+        return out;
+    };
+    out << R"(,"tempo":")" << escaped(textOf(id, "tempo")) << R"(","text":")" << escaped(textOf(id, "dir")) << '"';
     if (staff) {
         out << R"(,"staff":)" << staff.attribute("n").as_int() << R"(,"clef":")" << clefOf(staff) << '"';
     }

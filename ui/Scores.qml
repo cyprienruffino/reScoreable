@@ -25,6 +25,7 @@ Rectangle {
     property int fifths: 0
     property var meter: [4, 4]
     property int measures: 16
+    property int pickup: 0
 
     readonly property var instruments: [
         { id: "treble", label: "Treble" },
@@ -47,7 +48,7 @@ Rectangle {
 
     Column {
         anchors { fill: parent; margins: 40 }
-        spacing: 28
+        spacing: 20
 
         Item {
             width: parent.width
@@ -184,6 +185,15 @@ Rectangle {
             }
         }
 
+        Text { text: "Pickup measure"; font.pixelSize: 26 }
+        Row {
+            spacing: 12
+            Repeater {
+                model: [[0, "None"], [8, "Eighth"], [4, "Quarter"], [2, "Half"]]
+                delegate: Chip { text: modelData[1]; checked: scores.pickup === modelData[0]; onClicked: scores.pickup = modelData[0] }
+            }
+        }
+
         Chip {
             width: 360
             height: 96
@@ -194,7 +204,8 @@ Rectangle {
                 fifths: scores.fifths,
                 beats: scores.meter[0],
                 beatUnit: scores.meter[1],
-                measures: scores.measures
+                measures: scores.measures,
+                pickup: scores.pickup
             })
         }
     }

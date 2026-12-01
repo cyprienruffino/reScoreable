@@ -21,6 +21,7 @@ struct NewScoreOptions {
     int beats = 4;      // time signature
     int beatUnit = 4;
     int measures = 8;
+    int pickup = 0;     // a pickup measure of this duration (4: a quarter), or none
 };
 
 class Score {
@@ -85,6 +86,10 @@ public:
     // The lyric syllable under a note (verse 1), "" to remove it; a trailing
     // "-" joins it to the next syllable
     std::string setLyric(const std::string &noteId, const std::string &text);
+    // Text attached to an event: "tempo" (a tempo marking) or "dir" (staff
+    // text, like "rit." or "swing"); "" removes it
+    std::string setText(const std::string &eventId, const std::string &kind, const std::string &text);
+    std::string textOf(const std::string &eventId, const std::string &kind) const;
     std::string lyricOf(const std::string &noteId) const;
 
     // The next or previous note, chord or rest in the same staff, across
@@ -108,6 +113,7 @@ private:
     };
 
     void snapshot();
+    void renumber(pugi::xml_node section);
     pugi::xml_node eventOf(pugi::xml_node node) const; // a chord's note -> its chord
     pugi::xml_node newMeasure(pugi::xml_node like, pugi::xml_node before, std::string *first);
     std::string newId();

@@ -45,6 +45,9 @@ public:
 
     // Lays the score out in pages of this size, in pixels of a 264 dpi screen
     void setPageSize(int width, int height);
+    // The notation's size on screen, in percent of Verovio's default
+    void setScale(int scale);
+    int scale() const { return m_scale; }
     int pageCount() const;
 
     // Draws a page (from 1) at the page size, and lists its elements
@@ -63,4 +66,5 @@ private:
     std::unique_ptr<vrv::Toolkit> m_toolkit;
     int m_width = 954;
     int m_height = 1500;
+    int m_scale = 100;
 };

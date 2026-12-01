@@ -1,5 +1,5 @@
 // Renders a page of an MEI file the way the app does, into a PNG, on a PC:
-//   render <verovio data> <score.mei> <out.png> [page] [width height]
+//   render <verovio data> <score.mei> <out.png> [page] [width height] [notation size %]
 #include "engraver.h"
 
 #include <QFile>
@@ -26,6 +26,9 @@ int main(int argc, char **argv)
         return 1;
     }
     engraver.setPageSize(argc > 6 ? std::atoi(argv[5]) : 954, argc > 6 ? std::atoi(argv[6]) : 1500);
+    if (argc > 7) {
+        engraver.setScale(std::atoi(argv[7]));
+    }
     std::vector<PageElement> elements;
     const QImage image = engraver.renderPage(argc > 4 ? std::atoi(argv[4]) : 1, &elements);
     for (const PageElement &element : elements) {

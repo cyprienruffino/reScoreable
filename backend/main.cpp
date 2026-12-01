@@ -202,6 +202,7 @@ public:
             options.beats = command.value("beats").toInt(4);
             options.beatUnit = command.value("beatUnit").toInt(4);
             options.measures = command.value("measures").toInt(8);
+            options.pickup = command.value("pickup").toInt(0);
             m_score.create(options);
             m_path = newScorePath(QString::fromStdString(options.title));
             m_selected = m_score.firstEvent();
@@ -209,6 +210,12 @@ public:
             save();
             reengrave();
             edited = false;
+        } else if (action == "zoom") {
+            m_engraver.setScale(command.value("scale").toInt(100));
+            edited = false;
+            if (const int page = m_engraver.pageOf(m_selected); page > 0) {
+                m_page = page;
+            }
         } else if (action == "page") {
             m_page = command.value("page").toInt(1);
             edited = false;
@@ -284,6 +291,9 @@ public:
                     }
                 }
             }
+        } else if (action == "text") {
+            selected = m_score.setText(id, command.value("kind").toString().toStdString(),
+                command.value("text").toString().trimmed().toStdString());
         } else if (action == "triplet") {
             selected = m_score.toggleTriplet(id);
         } else if (action == "chordSymbol") {
@@ -392,7 +402,7 @@ private:
         const QJsonObject selection = QJsonDocument::fromJson(QByteArray::fromStdString(m_score.describe(m_selected))).object();
         m_appload.send(MSG_STATE, json({ { "title", QString::fromStdString(m_score.title()) },
             { "composer", QString::fromStdString(m_score.composer()) },
-            { "fifths", m_score.keyFifths() },
+            { "fifths", m_score.keyFifths() }, { "scale", m_engraver.scale() },
             { "path", m_path }, { "page", m_page }, { "pages", pages },
             { "image", imagePath }, { "layout", layoutPath },
             { "selected", QString::fromStdString(m_selected) }, { "selection", selection },

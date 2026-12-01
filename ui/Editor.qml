@@ -274,13 +274,23 @@ Rectangle {
     MorePanel {
         id: more
         anchors { left: parent.left; right: parent.right; bottom: statusBar.top }
-        height: 880
+        height: 960
         selection: editor.selection
         fifths: editor.state.fifths || 0
         canPaste: !!editor.state.canPaste
+        scale: editor.state.scale || 100
         onCommand: (action, args) => editor.command(action, Object.assign({ id: editor.state.selected }, args || {}))
         onChordSymbol: { visible = false; chords.visible = true }
         onLyrics: { visible = false; lyricsPanel.open() }
+        onText: (kind, label, current) => { visible = false; textPanel.open(kind, label, current) }
+    }
+
+    TextPanel {
+        id: textPanel
+        anchors { left: parent.left; right: parent.right }
+        y: editor.height - Math.max(Qt.inputMethod.keyboardRectangle.height, 450) - height
+        height: 280
+        onApply: (kind, text) => editor.command("text", { id: editor.state.selected, kind: kind, text: text })
     }
 
     LyricsPanel {

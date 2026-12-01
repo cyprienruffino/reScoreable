@@ -6,7 +6,11 @@
 #include <QPdfWriter>
 #include <QSvgRenderer>
 
+#include <charconv>
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <fstream>
 #include <set>
 #include <sstream>
 
@@ -17,6 +21,35 @@ namespace {
 // Element classes reported to the frontend
 const std::set<std::string> elementKinds = { "note", "rest", "mRest", "chord", "measure", "clef", "keySig",
     "meterSig", "dir", "dynam", "harm", "verse", "syl", "tie", "slur", "space", "mSpace", "tuplet" };
+
+// Numbers in SVG, whatever the locale: Qt sets the C library's to the
+// system's, where 0.1 may be written 0,1
+std::string number(double value)
+{
+    char buffer[32];
+    const auto result = std::to_chars(buffer, buffer + sizeof buffer, value);
+    return std::string(buffer, result.ptr);
+}
+
+std::vector<double> numbers(std::string_view text)
+{
+    std::vector<double> values;
+    const char *at = text.data();
+    const char *end = text.data() + text.size();
+    while (at < end) {
+        while (at < end && !(std::isdigit(static_cast<unsigned char>(*at)) || *at == '-' || *at == '.')) {
+            at++;
+        }
+        double value = 0;
+        const auto result = std::from_chars(at, end, value);
+        if (result.ec != std::errc()) {
+            break;
+        }
+        values.push_back(value);
+        at = result.ptr;
+    }
+    return values;
+}
 
 // The first value of an attribute among a node and its descendants
 std::string findAttribute(pugi::xml_node node, const char *name)
@@ -58,9 +91,14 @@ std::string flattenSvg(const std::string &svg)
     }
     pugi::xml_node root = document.child("svg");
     if (pugi::xml_node inner = root.find_child_by_attribute("svg", "class", "definition-scale")) {
+        // The inner viewBox is the outer one's size in Verovio's units, which
+        // depend on the notation size
+        const std::vector<double> outer = numbers(root.attribute("viewBox").value());
+        const std::vector<double> units = numbers(inner.attribute("viewBox").value());
+        const double scale = outer.size() == 4 && units.size() == 4 && units[2] > 0 ? outer[2] / units[2] : 0.1;
         inner.set_name("g");
         inner.remove_attribute("viewBox");
-        inner.append_attribute("transform") = "scale(0.1)";
+        inner.append_attribute("transform") = ("scale(" + number(scale) + ")").c_str();
     }
     std::vector<pugi::xml_node> texts;
     for (const pugi::xpath_node &found : document.select_nodes("//text")) {
@@ -94,8 +132,8 @@ std::string flattenSvg(const std::string &svg)
         set("text-anchor", anchor);
         // Verovio sizes and spaces text for Times; the fonts Qt falls back to
         // are larger at the same size
-        if (!size.empty()) {
-            size = std::to_string(int(std::atof(size.c_str()) * 0.85)) + "px";
+        if (const std::vector<double> parsed = numbers(size); !parsed.empty()) {
+            size = number(std::round(parsed[0] * 0.85)) + "px";
         }
         set("font-size", size);
         set("font-style", style);
@@ -117,13 +155,18 @@ Engraver::Engraver(const std::string &resourcePath)
     : m_toolkit(std::make_unique<vrv::Toolkit>(false))
 {
     m_toolkit->SetResourcePath(resourcePath);
-    applyOptions(m_width, m_height, 100);
+    applyOptions(m_width, m_height, m_scale);
 }
 
 Engraver::~Engraver() = default;
 
-void Engraver::applyOptions(int width, int height, int scale)
+// The notation size is the page's size in Verovio's units against the screen:
+// a 75% size lays the score out on a page 1/0.75 as large, drawn to fit
+void Engraver::applyOptions(int width, int height, int size)
 {
+    width = width * 100 / std::max(1, size);
+    height = height * 100 / std::max(1, size);
+    const int scale = 100;
     m_toolkit->SetOptions(R"({
         "pageWidth": )" + std::to_string(width) + R"(,
         "pageHeight": )" + std::to_string(height) + R"(,
@@ -150,7 +193,14 @@ void Engraver::setPageSize(int width, int height)
 {
     m_width = width;
     m_height = height;
-    applyOptions(width, height, 100);
+    applyOptions(width, height, m_scale);
+    m_toolkit->RedoLayout();
+}
+
+void Engraver::setScale(int scale)
+{
+    m_scale = std::clamp(scale, 50, 200);
+    applyOptions(m_width, m_height, m_scale);
     m_toolkit->RedoLayout();
 }
 
@@ -161,7 +211,12 @@ int Engraver::pageCount() const
 
 std::string Engraver::pageSvg(int page)
 {
-    return flattenSvg(m_toolkit->RenderToSVG(page));
+    std::string svg = flattenSvg(m_toolkit->RenderToSVG(page));
+    // For debugging the SVG Qt draws
+    if (const char *dump = std::getenv("SCORE_DUMP_SVG")) {
+        std::ofstream(dump) << svg;
+    }
+    return svg;
 }
 
 QImage Engraver::renderPage(int page, std::vector<PageElement> *elements, std::vector<PageStaff> *staves)
@@ -208,8 +263,10 @@ QImage Engraver::renderPage(int page, std::vector<PageElement> *elements, std::v
                         PageStaff entry { id, measure, child.attribute("data-n").as_int(1) };
                         const QTransform transform = renderer.transformForElement(qid);
                         for (pugi::xml_node path : child.children("path")) {
-                            double x1, y1, x2, y2;
-                            if (std::sscanf(path.attribute("d").value(), "M%lf %lf L%lf %lf", &x1, &y1, &x2, &y2) == 4 && y1 == y2) {
+                            const std::string_view d = path.attribute("d").value();
+                            const std::vector<double> points = numbers(d);
+                            if (d.starts_with("M") && d.find('L') != std::string_view::npos && points.size() == 4 && points[1] == points[3]) {
+                                const double x1 = points[0], y1 = points[1], x2 = points[2], y2 = points[3];
                                 const QPointF a = transform.map(QPointF(x1, y1));
                                 const QPointF b = transform.map(QPointF(x2, y2));
                                 entry.left = (a.x() - box.x()) * sx;
@@ -264,7 +321,7 @@ bool Engraver::exportPdf(const QString &path)
         ok = painter.end();
     }
 
-    applyOptions(m_width, m_height, 100);
+    applyOptions(m_width, m_height, m_scale);
     m_toolkit->RedoLayout();
     return ok;
 }
