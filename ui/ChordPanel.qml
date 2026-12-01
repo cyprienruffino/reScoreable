@@ -1,5 +1,5 @@
 // Builds a chord symbol for the selected note or rest: root, accidental,
-// quality and an optional bass note.
+// quality and an optional bass note; or hands over to typing any symbol.
 import QtQuick
 
 Rectangle {
@@ -9,6 +9,24 @@ Rectangle {
     visible: false
 
     signal apply(string symbol)
+    // Typing a symbol the buttons can't build, starting from this one
+    signal type(string symbol)
+
+    // Opens on the chord symbol shown there, if any
+    function open(current) {
+        const parts = /^([A-G])([b#]?)(.*?)(?:\/([A-G])([b#]?))?$/.exec(current || "")
+        if (current && (!parts || qualities.indexOf(parts[3]) < 0)) {
+            // Not one the buttons build: type it
+            type(current)
+            return
+        }
+        root = parts ? parts[1] : "C"
+        accidental = parts ? parts[2] : ""
+        quality = parts ? parts[3] : ""
+        bass = parts && parts[4] ? parts[4] : ""
+        bassAccidental = parts && parts[5] ? parts[5] : ""
+        visible = true
+    }
 
     property string root: "C"
     property string accidental: ""
@@ -27,10 +45,11 @@ Rectangle {
 
         Row {
             width: parent.width
-            Text { text: "Chord symbol: " + panel.symbol; font.pixelSize: 34; font.bold: true; width: parent.width - closeRow.width }
+            Text { text: panel.symbol; font.pixelSize: 34; font.bold: true; width: parent.width - closeRow.width }
             Row {
                 id: closeRow
                 spacing: 10
+                Chip { text: "Type…"; onClicked: { panel.visible = false; panel.type(panel.symbol) } }
                 Chip { text: "Remove"; onClicked: { panel.apply(""); panel.visible = false } }
                 Chip { text: "Apply"; onClicked: { panel.apply(panel.symbol); panel.visible = false } }
             }

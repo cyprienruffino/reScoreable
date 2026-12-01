@@ -122,6 +122,9 @@ public:
     std::vector<std::pair<int, std::string>> staffList() const;
     // Whether an element is on a hidden staff
     bool onHiddenStaff(const std::string &id) const;
+    // The chord symbol shown over an event: its own, or one a hidden staff
+    // lends at its beat
+    std::string chordShownAt(const std::string &eventId) const;
 
     bool undo();
     bool redo();
@@ -147,6 +150,7 @@ private:
     int measureLength(pugi::xml_node measure) const;
     void meterOf(pugi::xml_node measure, int *count, int *unit) const;
     void hideParts(pugi::xml_node root) const;
+    double beatOf(pugi::xml_node measure, pugi::xml_node control) const;
     // With intoTuplets, a tuplet's events are listed instead of the tuplet
     std::vector<Event> events(pugi::xml_node layer, bool intoTuplets = false) const;
     int eventLength(pugi::xml_node node) const;

@@ -420,7 +420,7 @@ Rectangle {
         staves: editor.state.staves || []
         chordSymbolsShown: editor.state.chordSymbolsShown !== false
         onCommand: (action, args) => editor.command(action, Object.assign({ id: editor.state.selected }, args || {}))
-        onChordSymbol: { visible = false; chords.visible = true }
+        onChordSymbol: { visible = false; chords.open(editor.selection.chord || "") }
         onLyrics: { visible = false; lyricsPanel.open() }
         onRead: { visible = false; editor.reading = true }
         onText: (kind, label, current) => { visible = false; textPanel.open(kind, label, current) }
@@ -431,7 +431,9 @@ Rectangle {
         anchors { left: parent.left; right: parent.right }
         y: editor.height - Math.max(Qt.inputMethod.keyboardRectangle.height, 450) - height
         height: 280
-        onApply: (kind, text) => editor.command("text", { id: editor.state.selected, kind: kind, text: text })
+        onApply: (kind, text) => kind === "harm"
+            ? editor.command("chordSymbol", { id: editor.state.selected, symbol: text })
+            : editor.command("text", { id: editor.state.selected, kind: kind, text: text })
     }
 
     LyricsPanel {
@@ -449,6 +451,7 @@ Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: statusBar.top }
         height: 760
         onApply: symbol => editor.command("chordSymbol", { id: editor.state.selected, symbol: symbol })
+        onType: symbol => textPanel.open("harm", "Chord symbol, as it should read (like B7alt or C7#9)", symbol)
     }
 
     InfoPanel {

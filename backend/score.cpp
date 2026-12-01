@@ -7,6 +7,7 @@
 #include <cstring>
 #include <sstream>
 #include <charconv>
+#include <cmath>
 
 namespace {
 
@@ -879,6 +880,65 @@ std::vector<std::pair<int, std::string>> Score::staffList() const
     return list;
 }
 
+// The beat a control event (a chord symbol…) is on, from 1, or 0 if unknown
+double Score::beatOf(pugi::xml_node measure, pugi::xml_node control) const
+{
+    if (control.attribute("tstamp")) {
+        return control.attribute("tstamp").as_double();
+    }
+    const std::string start = std::string(control.attribute("startid").value()).substr(control.attribute("startid") ? 1 : 0);
+    if (start.empty()) {
+        return 0;
+    }
+    int count = 4, unit = 4;
+    meterOf(measure, &count, &unit);
+    for (pugi::xml_node staff : measure.children("staff")) {
+        for (pugi::xml_node layer : staff.children("layer")) {
+            for (const Event &event : events(layer, true)) {
+                if (start == event.node.attribute("xml:id").value() || event.node.find_child_by_attribute("xml:id", start.c_str())) {
+                    return 1 + double(event.start) * unit / WHOLE;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+std::string Score::chordShownAt(const std::string &eventId) const
+{
+    const std::string own = textOf(eventId, "harm");
+    if (!own.empty() || m_hiddenStaves.empty() || m_chordSymbolsHidden) {
+        return own;
+    }
+    // One lent by a hidden staff, at the same beat
+    pugi::xml_node event = eventOf(byId(eventId));
+    pugi::xml_node measure = ancestor(event, "measure");
+    if (!measure) {
+        return "";
+    }
+    int source = 0;
+    for (const pugi::xpath_node &found : m_document.select_nodes("//*[local-name()='harm']")) {
+        const int n = found.node().attribute("staff").as_int();
+        if (m_hiddenStaves.count(n) && (!source || n < source)) {
+            source = n;
+        }
+    }
+    int count = 4, unit = 4;
+    meterOf(measure, &count, &unit);
+    double beat = 0;
+    for (const Event &e : events(event.parent(), true)) {
+        if (e.node == event) {
+            beat = 1 + double(e.start) * unit / WHOLE;
+        }
+    }
+    for (pugi::xml_node harm : measure.children("harm")) {
+        if (harm.attribute("staff").as_int() == source && std::abs(beatOf(measure, harm) - beat) < 0.01) {
+            return harm.text().get();
+        }
+    }
+    return "";
+}
+
 // Takes the hidden staves out of an engraving copy, with what's attached to
 // them alone. Chord symbols, tempos and rehearsal marks of a hidden staff go
 // to the top staff shown, at the same beat, unless chord symbols are hidden,
@@ -906,23 +966,19 @@ void Score::hideParts(pugi::xml_node root) const
             break;
         }
     }
-    // Where each of those comes from: a staff shown that has some keeps its
-    // own, else the top hidden staff that has some lends them. Parts often
+    // Where each of those comes from: the top hidden staff that has some lends
+    // them, except at the beats where a staff shown has its own. Parts often
     // repeat the chord symbols, transposed: only one set is shown.
     std::map<std::string, int> source;
     for (const char *kind : { "harm", "tempo", "reh" }) {
-        int shownWith = 0, hiddenWith = 0;
         for (const pugi::xpath_node &found : root.select_nodes((std::string("//*[local-name()='") + kind + "']").c_str())) {
             std::istringstream in(found.node().attribute("staff").value());
             for (int n; in >> n;) {
-                if (m_hiddenStaves.count(n)) {
-                    hiddenWith = hiddenWith ? std::min(hiddenWith, n) : n;
-                } else {
-                    shownWith = n;
+                if (m_hiddenStaves.count(n) && (!source[kind] || n < source[kind])) {
+                    source[kind] = n;
                 }
             }
         }
-        source[kind] = shownWith ? 0 : hiddenWith;
     }
     auto fromSource = [&](pugi::xml_node node) {
         std::istringstream in(node.attribute("staff").value());
@@ -938,46 +994,35 @@ void Score::hideParts(pugi::xml_node root) const
     }
     for (const pugi::xpath_node &found : root.select_nodes("//*[local-name()='measure']")) {
         pugi::xml_node measure = found.node();
-        int count = 4, unit = 4;
-        meterOf(measure, &count, &unit);
+        // The beats where staves shown have their own
+        std::set<std::pair<std::string, int>> taken;
         for (pugi::xml_node child : measure.children()) {
             const std::string_view name = child.name();
+            if ((name == "harm" || name == "tempo" || name == "reh") && !hidden(child.attribute("staff").value())) {
+                taken.insert({ std::string(name), int(std::lround(beatOf(measure, child) * 100)) });
+            }
+        }
+        for (pugi::xml_node child : measure.children()) {
+            const std::string_view name = child.name();
+            const bool shared = name == "harm" || name == "tempo" || name == "reh";
             if (name == "harm" && m_chordSymbolsHidden) {
                 removed.push_back(child);
             } else if (name == "staff" && m_hiddenStaves.count(child.attribute("n").as_int())) {
                 removed.push_back(child);
-            } else if ((name == "harm" || name == "tempo" || name == "reh") && hidden(child.attribute("staff").value())
-                && !fromSource(child)) {
-                removed.push_back(child); // shown from another staff
-            } else if ((name == "harm" || name == "tempo" || name == "reh") && hidden(child.attribute("staff").value())) {
+            } else if (shared && hidden(child.attribute("staff").value())) {
                 // Chord symbols, tempos and rehearsal marks are for everyone:
                 // at their event's beat, on the top staff shown
-                if (!child.attribute("startid")) {
-                    child.attribute("staff").set_value(topShown); // placed by its beat already
+                const double beat = beatOf(measure, child);
+                if (!fromSource(child) || beat <= 0 || taken.count({ std::string(name), int(std::lround(beat * 100)) })) {
+                    removed.push_back(child);
                     continue;
                 }
-                const std::string start = std::string(child.attribute("startid").value()).substr(1);
-                double tstamp = 0;
-                for (pugi::xml_node staff : measure.children("staff")) {
-                    for (pugi::xml_node layer : staff.children("layer")) {
-                        for (const Event &event : events(layer, true)) {
-                            pugi::xml_node note = event.node;
-                            if (start == note.attribute("xml:id").value() || note.find_child_by_attribute("xml:id", start.c_str())) {
-                                tstamp = 1 + double(event.start) * unit / WHOLE;
-                            }
-                        }
-                    }
-                }
-                if (tstamp > 0) {
-                    child.remove_attribute("startid");
-                    child.remove_attribute("tstamp");
-                    char text[32];
-                    const auto end = std::to_chars(text, text + sizeof text, tstamp).ptr;
-                    child.append_attribute("tstamp") = std::string(text, end).c_str();
-                    child.attribute("staff").set_value(topShown);
-                } else {
-                    removed.push_back(child);
-                }
+                child.remove_attribute("startid");
+                child.remove_attribute("tstamp");
+                char text[32];
+                const auto end = std::to_chars(text, text + sizeof text, beat).ptr;
+                child.append_attribute("tstamp") = std::string(text, end).c_str();
+                child.attribute("staff").set_value(topShown);
             } else if (name != "staff" && child.attribute("staff") && hidden(child.attribute("staff").value())) {
                 removed.push_back(child);
             }
@@ -2054,7 +2099,7 @@ std::string Score::describe(const std::string &id) const
     }
     out << R"(,"artic":")" << escaped(" " + artics + " ") << R"(","fermata":)" << (event.attribute("fermata") ? "true" : "false")
         << R"(,"slur":)" << (slur ? "true" : "false") << R"(,"triplet":)" << (ancestor(event.parent(), "tuplet") ? "true" : "false")
-        << R"(,"dynamic":")" << escaped(textOf(id, "dynam")) << '"';
+        << R"(,"dynamic":")" << escaped(textOf(id, "dynam")) << R"(","chord":")" << escaped(chordShownAt(id)) << '"';
     if (measure) {
         out << R"(,"barLeft":")" << measure.attribute("left").value() << R"(","barRight":")" << measure.attribute("right").value() << '"';
     }

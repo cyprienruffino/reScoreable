@@ -332,8 +332,13 @@ int main()
         check(piano.onHiddenStaff(note), "the treble's notes are hidden");
         // Chord symbols on both staves (as in parts, transposed): only one set
         piano.setHidden({ 1 }, false);
-        piano.setChordSymbol(piano.firstEvent(), "C"); // the bass's
-        check(count(piano.engravingMei(), "<harm") == 1, "a staff shown with chord symbols keeps its own only", piano.engravingMei());
+        const std::string bass = piano.firstEvent();
+        check(piano.chordShownAt(bass) == "C", "the bass shows the treble's chord symbol at its beat");
+        piano.setChordSymbol(bass, "Am"); // the bass's own, on beat 1
+        const std::string both = piano.engravingMei();
+        check(count(both, "<harm") == 2 && count(both, ">Am<") == 1 && count(both, ">G7<") == 1 && count(both, ">C<") == 0,
+            "a staff's own chord symbol replaces the one lent at its beat only", both);
+        check(piano.chordShownAt(bass) == "Am", "and is the one shown");
         piano.setHidden({ 1 }, true);
         check(count(piano.engravingMei(), "<harm") == 0, "chord symbols can be hidden too");
         piano.setHidden({ 1, 2 }, false);
