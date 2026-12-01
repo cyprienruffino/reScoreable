@@ -75,6 +75,8 @@ struct Writer {
         n.append_attribute("n") = sd.n;
         n.append_attribute("lines") = sd.lines;
         clefAttrs(n, clef, "clef.");
+        // MuseScore draws no key signature on percussion staves
+        if (clef.shape == 'P') n.append_attribute("keysig") = "0";
         // MEI 5 labels are elements (Verovio only reads @label in MEI 3 files)
         if (!sd.label.empty()) n.append_child("label").append_child(pugi::node_pcdata).set_value(sd.label.c_str());
         if (!sd.labelAbbr.empty()) n.append_child("labelAbbr").append_child(pugi::node_pcdata).set_value(sd.labelAbbr.c_str());
