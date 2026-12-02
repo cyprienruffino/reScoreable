@@ -2055,39 +2055,66 @@ std::string Score::deleteMeasure(const std::string &measureId)
     return list.empty() ? "" : list.front().node.attribute("xml:id").value();
 }
 
-bool Score::copyMeasure(const std::string &id)
+bool Score::copyMeasure(const std::string &id, bool extending)
 {
-    pugi::xml_node measure = ancestor(byId(id), "measure");
-    if (!measure) {
+    pugi::xml_node last = ancestor(byId(sourceId(id)), "measure");
+    pugi::xml_node first = extending && !m_clipboardFirst.empty() ? byId(m_clipboardFirst) : last;
+    if (!last || !first) {
         return false;
     }
+    // From the first through the last, in either order
+    std::vector<pugi::xml_node> measures;
+    for (pugi::xml_node m = first; m; m = m.next_sibling("measure")) {
+        measures.push_back(m);
+        if (m == last) {
+            break;
+        }
+    }
+    if (measures.back() != last) {
+        measures.clear();
+        for (pugi::xml_node m = last; m; m = m.next_sibling("measure")) {
+            measures.push_back(m);
+            if (m == first) {
+                break;
+            }
+        }
+        first = last;
+    }
     std::ostringstream out;
-    measure.print(out, "", pugi::format_raw);
+    out << "<clip>";
+    for (pugi::xml_node m : measures) {
+        m.print(out, "", pugi::format_raw);
+    }
+    out << "</clip>";
     m_clipboard = out.str();
+    m_clipboardFirst = first.attribute("xml:id").value();
+    m_clipboardCount = int(measures.size());
     return true;
 }
 
 std::string Score::pasteMeasure(const std::string &id)
 {
-    pugi::xml_node target = ancestor(byId(id), "measure");
+    pugi::xml_node target = ancestor(byId(sourceId(id)), "measure");
     pugi::xml_document copied;
     if (!target || m_clipboard.empty() || !copied.load_string(m_clipboard.c_str())) {
         return "";
     }
-    pugi::xml_node source = copied.first_child();
-    if (std::distance(source.children("staff").begin(), source.children("staff").end())
-        != std::distance(target.children("staff").begin(), target.children("staff").end())) {
-        return "";
+    const auto staves = [](pugi::xml_node m) { return std::distance(m.children("staff").begin(), m.children("staff").end()); };
+    pugi::xml_node clip = copied.first_child();
+    for (pugi::xml_node source : clip.children("measure")) {
+        if (staves(source) != staves(target)) {
+            return "";
+        }
     }
     snapshot();
     // New ids everywhere, and references to them updated
     std::map<std::string, std::string> renamed;
-    for (pugi::xml_node node : source.select_nodes(".//*[@xml:id]") | std::views::transform([](const pugi::xpath_node &n) { return n.node(); })) {
+    for (pugi::xml_node node : clip.select_nodes(".//*[@xml:id]") | std::views::transform([](const pugi::xpath_node &n) { return n.node(); })) {
         const std::string fresh = newId();
         renamed[node.attribute("xml:id").value()] = fresh;
         node.attribute("xml:id").set_value(fresh.c_str());
     }
-    for (const pugi::xpath_node &found : source.select_nodes(".//*[@startid or @endid]")) {
+    for (const pugi::xpath_node &found : clip.select_nodes(".//*[@startid or @endid]")) {
         for (const char *name : { "startid", "endid" }) {
             if (pugi::xml_attribute attribute = found.node().attribute(name)) {
                 const std::string old = std::string(attribute.value()).substr(1);
@@ -2097,15 +2124,31 @@ std::string Score::pasteMeasure(const std::string &id)
             }
         }
     }
-    // The target keeps its own id, number and barlines
-    while (pugi::xml_node child = target.first_child()) {
-        target.remove_child(child);
-    }
-    for (pugi::xml_node child : source.children()) {
-        target.append_copy(child);
+    pugi::xml_node first = target;
+    for (pugi::xml_node source : clip.children("measure")) {
+        if (!target) {
+            pugi::xml_node last = first;
+            while (last.next_sibling("measure")) {
+                last = last.next_sibling("measure");
+            }
+            target = newMeasure(last, pugi::xml_node(), nullptr);
+            // The final barline moves to the new end
+            if (std::string_view(last.attribute("right").value()) == "end") {
+                last.remove_attribute("right");
+                target.append_attribute("right") = "end";
+            }
+        }
+        // The target keeps its own id, number and barlines
+        while (pugi::xml_node child = target.first_child()) {
+            target.remove_child(child);
+        }
+        for (pugi::xml_node child : source.children()) {
+            target.append_copy(child);
+        }
+        target = target.next_sibling("measure");
     }
     beamAll(); // also drops markings pointing outside the copy, like slurs to the next measure
-    pugi::xml_node layer = target.child("staff").child("layer");
+    pugi::xml_node layer = first.child("staff").child("layer");
     const std::vector<Event> list = events(layer, true);
     return list.empty() ? "" : list.front().node.attribute("xml:id").value();
 }

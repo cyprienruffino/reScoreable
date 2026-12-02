@@ -252,6 +252,23 @@ int main()
         check(count(c.mei(), R"(left="rptstart")") == 1 && count(c.mei(), R"(right="rptend")") == 1, "repeat barlines", c.mei());
         check(engraves(c.mei()), "repeats engrave");
     }
+    // Copying several measures, pasted over the end: measures are added
+    {
+        Score c;
+        c.create({});
+        std::vector<std::string> measures = c.measureIds();
+        const size_t count0 = measures.size();
+        const std::string a = c.setNote(c.firstEvent(), 4, 2, 0);
+        check(count(c.mei(), R"(right="end")") == 1, "a new score ends with a final barline");
+        check(c.copyMeasure(a) && c.copyMeasure(measures[2], true) && c.clipboardMeasures() == 3, "three measures copied");
+        check(!c.pasteMeasure(measures.back()).empty(), "pasted on the last measure");
+        measures = c.measureIds();
+        check(measures.size() == count0 + 2, "two measures added for them");
+        check(count(c.mei(), R"(<note [^>]*dur="2")") == 2 && count(c.mei(), R"(right="end")") == 1 && engraves(c.mei()), "with the final barline at the new end", c.mei());
+        c.undo();
+        check(c.measureIds().size() == count0, "in one undo step");
+        check(c.copyMeasure(measures[2]) && c.copyMeasure(a, true) && c.clipboardMeasures() == 3, "copied backwards too");
+    }
 
     // Tempo and staff text
     {

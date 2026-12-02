@@ -11,6 +11,7 @@ Rectangle {
     property var selection: ({})
     property int fifths: 0
     property bool canPaste: false
+    property int copied: 0
     property int scale: 100
     property var staves: [] // [{n, name, shown}]
     property bool chordSymbolsShown: true
@@ -80,7 +81,13 @@ Rectangle {
             Chip { text: "Add at the end"; onClicked: panel.command("addMeasure", {}) }
             Chip { text: "Delete"; enabled: panel.hasEvent; onClicked: panel.command("deleteMeasure", {}) }
             Chip { text: "Copy"; enabled: panel.hasEvent; onClicked: panel.command("copyMeasure", {}) }
-            Chip { text: "Paste"; enabled: panel.hasEvent && panel.canPaste; onClicked: panel.command("pasteMeasure", {}) }
+            // From the measure copied through this one
+            Chip { text: "Copy to here"; enabled: panel.hasEvent && panel.canPaste; onClicked: panel.command("copyMeasure", { extending: true }) }
+            Chip {
+                text: panel.copied > 1 ? "Paste " + panel.copied : "Paste"
+                enabled: panel.hasEvent && panel.canPaste
+                onClicked: panel.command("pasteMeasure", {})
+            }
             Chip { text: "% same again"; enabled: panel.hasEvent; checked: panel.selection.kind === "mRpt"; onClicked: panel.command("measureRepeat", {}) }
         }
         Flow {

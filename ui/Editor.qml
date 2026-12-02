@@ -515,6 +515,7 @@ Rectangle {
         selection: editor.selection
         fifths: editor.state.fifths || 0
         canPaste: !!editor.state.canPaste
+        copied: editor.state.copied || 0
         scale: editor.state.scale || 100
         staves: editor.state.staves || []
         chordSymbolsShown: editor.state.chordSymbolsShown !== false

@@ -58,11 +58,14 @@ public:
     std::string appendMeasure();
     std::string insertMeasureBefore(const std::string &measureId);
     std::string deleteMeasure(const std::string &measureId);
-    // Copies the measure holding an element, and pastes it over another
-    // measure (with its markings), which must have the same staves
-    bool copyMeasure(const std::string &id);
+    // Copies the measure holding an element, or (extending) the measures
+    // from the one copied through it; pastes them over the measures from
+    // another on (with their markings, adding measures at the end if
+    // needed), which must have the same staves
+    bool copyMeasure(const std::string &id, bool extending = false);
     std::string pasteMeasure(const std::string &id);
     bool hasClipboard() const { return !m_clipboard.empty(); }
+    int clipboardMeasures() const { return m_clipboardCount; }
     // Barlines: "rptstart" (left), "rptend", "dbl", "end" or "" (right)
     std::string setBarline(const std::string &id, const std::string &barline);
 
@@ -218,7 +221,9 @@ private:
     std::vector<std::string> m_redo;
     int m_nextId = 1;
     std::unordered_set<std::string> m_ids; // ids loaded or given out, so new ones differ
-    std::string m_clipboard; // a copied measure
+    std::string m_clipboard; // copied measures, in a <clip>
+    std::string m_clipboardFirst; // the first one's id
+    int m_clipboardCount = 0;
     std::set<int> m_hiddenStaves;
     bool m_chordSymbolsHidden = false;
 };

@@ -452,7 +452,7 @@ public:
         } else if (action == "clef") {
             selected = m_score.setClef(id, command.value("clef").toString().toStdString());
         } else if (action == "copyMeasure") {
-            m_score.copyMeasure(id);
+            m_score.copyMeasure(id, command.value("extending").toBool());
             edited = false;
         } else if (action == "pasteMeasure") {
             selected = m_score.pasteMeasure(id);
@@ -894,7 +894,7 @@ private:
             { "image", imagePath }, { "layout", layoutPath },
             { "selected", QString::fromStdString(m_selected) }, { "selection", selection },
             { "canUndo", m_score.canUndo() }, { "canRedo", m_score.canRedo() },
-            { "canPaste", m_score.hasClipboard() }, { "staves", shownStaves },
+            { "canPaste", m_score.hasClipboard() }, { "copied", m_score.clipboardMeasures() }, { "staves", shownStaves },
             { "chordSymbolsShown", !m_score.chordSymbolsHidden() },
             { "exportFolder", m_settings.value("exportFolder").toString(QDir::homePath()) } }));
         sendInk();
