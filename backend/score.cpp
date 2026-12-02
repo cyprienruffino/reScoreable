@@ -715,6 +715,7 @@ std::string Score::engravingMei() const
     copy.reset(m_document);
     addPageHeader(copy);
     addTablature(copy);
+    transposeStaves(copy);
     hideParts(copy);
     joinRests(copy);
     std::ostringstream out;
@@ -863,6 +864,7 @@ std::string Score::excerpt(const std::string &firstMeasure, const std::string &e
             note.attribute("tie").set_value("i");
         }
     }
+    transposeStaves(copy);
     hideParts(copy);
     joinRests(copy);
     removeOrphans(copy);
@@ -1162,6 +1164,130 @@ std::string Score::placeChord(pugi::xml_node measure, double beat, const std::st
 // them alone. Chord symbols, tempos and rehearsal marks of a hidden staff go
 // to the top staff shown, at the same beat, unless chord symbols are hidden,
 // or the staves shown have their own.
+// Transposing instruments: semitones written above concert pitch
+namespace {
+int transposition(const std::string &instrument)
+{
+    static const std::map<std::string, int> semitones = { { "Bb", 2 }, { "Eb", 9 }, { "F", 7 }, { "A", 3 } };
+    const auto found = semitones.find(instrument);
+    return found == semitones.end() ? 0 : found->second;
+}
+
+// The interval's letter names, for each number of semitones: a minor third
+// moves C to E♭, not D♯
+constexpr int INTERVAL_STEPS[12] = { 0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6 };
+
+// The alteration a key gives a letter
+int keyAlter(char letter, int fifths)
+{
+    const char *sharps = "fcgdaeb", *flats = "beadgcf";
+    if (fifths > 0) {
+        return std::strchr(sharps, letter) && std::strchr(sharps, letter) - sharps < fifths ? 1 : 0;
+    }
+    return fifths < 0 && std::strchr(flats, letter) && std::strchr(flats, letter) - flats < -fifths ? -1 : 0;
+}
+} // namespace
+
+void Score::setTransposed(int staff, const std::string &instrument)
+{
+    if (transposition(instrument)) {
+        m_transposed[staff] = instrument;
+    } else {
+        m_transposed.erase(staff);
+    }
+}
+
+std::string Score::transposedOf(int staff) const
+{
+    const auto found = m_transposed.find(staff);
+    return found == m_transposed.end() ? "" : found->second;
+}
+
+int Score::writtenSteps(pugi::xml_node staff) const
+{
+    return INTERVAL_STEPS[transposition(transposedOf(staff.attribute("n").as_int()))];
+}
+
+// Transposed staves, written for their instrument: their notes, key and
+// chord symbols
+void Score::transposeStaves(pugi::xml_node root) const
+{
+    if (m_transposed.empty()) {
+        return;
+    }
+    static const char *accidentals[5] = { "ff", "f", "n", "s", "ss" };
+    static const int naturals[7] = { 0, 2, 4, 5, 7, 9, 11 };
+    static const char *roots[12] = { "C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
+    auto alterOf = [](std::string_view accid) {
+        return accid == "s" ? 1 : accid == "f" ? -1 : accid == "ss" || accid == "x" ? 2 : accid == "ff" ? -2 : 0;
+    };
+    const int concertKey = keyFifths();
+    for (const auto &[n, instrument] : m_transposed) {
+        const int semitones = transposition(instrument);
+        const int steps = INTERVAL_STEPS[semitones];
+        int fifths = ((concertKey + 7 * semitones) % 12 + 12) % 12;
+        if (fifths > 6) {
+            fifths -= 12;
+        }
+        const std::string number = std::to_string(n);
+        for (const pugi::xpath_node &found : root.select_nodes("//*[local-name()='staffDef']")) {
+            if (number == found.node().attribute("n").value()) {
+                found.node().remove_attribute("keysig");
+                found.node().append_attribute("keysig") = keysig(fifths).c_str();
+            }
+        }
+        for (const pugi::xpath_node &found : root.select_nodes("//*[local-name()='staff']")) {
+            if (number != found.node().attribute("n").value()) {
+                continue;
+            }
+            for (const pugi::xpath_node &noteFound : found.node().select_nodes(".//*[local-name()='note']")) {
+                pugi::xml_node note = noteFound.node();
+                const int midi = midiOf(note) + semitones;
+                const int step = noteStep(note) + steps;
+                const char letter = LETTERS[step % 7];
+                const int alter = std::clamp(midi - ((step / 7 + 1) * 12 + naturals[step % 7]), -2, 2);
+                const bool shown = note.attribute("accid") || alter != keyAlter(letter, fifths);
+                for (const char *attribute : { "pname", "oct", "accid", "accid.ges" }) {
+                    note.remove_attribute(attribute);
+                }
+                note.append_attribute("pname") = std::string(1, letter).c_str();
+                note.append_attribute("oct") = step / 7;
+                note.append_attribute(shown ? "accid" : "accid.ges") = accidentals[alter + 2];
+            }
+        }
+        // Its chord symbols
+        auto moveRoot = [&](const std::string &symbol, std::size_t at, std::string *out) -> std::size_t {
+            if (at >= symbol.size() || !std::strchr("ABCDEFG", symbol[at])) {
+                return at;
+            }
+            int value = naturals[std::strchr(LETTERS, std::tolower(symbol[at])) - LETTERS];
+            std::size_t end = at + 1;
+            if (end < symbol.size() && (symbol[end] == '#' || symbol[end] == 'b')) {
+                value += symbol[end] == '#' ? 1 : -1;
+                end++;
+            }
+            *out += roots[(value + semitones + 12) % 12];
+            return end;
+        };
+        for (const pugi::xpath_node &found : root.select_nodes("//*[local-name()='harm']")) {
+            pugi::xml_node harm = found.node();
+            if (number != harm.attribute("staff").value()) {
+                continue;
+            }
+            const std::string symbol = harm.text().get();
+            std::string out;
+            std::size_t at = moveRoot(symbol, 0, &out);
+            const std::size_t slash = symbol.find('/', at);
+            out += symbol.substr(at, slash == std::string::npos ? std::string::npos : slash + 1 - at);
+            if (slash != std::string::npos) {
+                const std::size_t end = moveRoot(symbol, slash + 1, &out);
+                out += symbol.substr(end);
+            }
+            harm.text().set(out.c_str());
+        }
+    }
+}
+
 // Measures of rest on every staff shown, in a row, with nothing written on
 // them, as one measure with a rest counting them; it keeps the first one's
 // ids, so taps on it reach the first measure
@@ -1838,7 +1964,7 @@ std::string Score::setNote(const std::string &eventId, int stepsFromTopLine, int
         return "";
     }
     snapshot();
-    const int step = topLineStep(staff) - stepsFromTopLine;
+    const int step = topLineStep(staff) - stepsFromTopLine - writtenSteps(staff);
     pugi::xml_node note;
     if (std::strcmp(event.name(), "note") == 0 && event.attribute("dur").as_int() == duration
         && event.attribute("dots").as_int() == dots) {
@@ -1890,7 +2016,7 @@ std::string Score::addToChord(const std::string &noteId, int stepsFromTopLine)
     if (!note || !staff || std::strcmp(note.name(), "note") != 0) {
         return "";
     }
-    const int step = topLineStep(staff) - stepsFromTopLine;
+    const int step = topLineStep(staff) - stepsFromTopLine - writtenSteps(staff);
     pugi::xml_node chord = note.parent();
     if (std::strcmp(chord.name(), "chord") == 0) {
         for (pugi::xml_node existing : chord.children("note")) {
@@ -2927,7 +3053,7 @@ std::string Score::describe(const std::string &id) const
                 tuning = name;
             }
         }
-        out << R"(,"tablature":")" << tuning << '"';
+        out << R"(,"tablature":")" << tuning << R"(","transposed":")" << transposedOf(n) << '"';
     }
     if (measure) {
         out << R"(,"measure":")" << measure.attribute("xml:id").value() << R"(","measureN":)" << measure.attribute("n").as_int();

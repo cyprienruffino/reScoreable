@@ -27,6 +27,10 @@ MIDI.
   barlines; the staff's clef, the key, and transposing the whole score.
 - **Any clef**: treble, bass, piano (grand staff), treble 8vb, bass 8vb,
   alto, tenor.
+- **Transposing instruments**: a staff can be shown written for B♭, E♭, F or
+  A instruments (⋯ → Written for), with its key and chord symbols; the score
+  stays at concert pitch, and what's written on that staff is read as
+  written for it. With the other staves hidden, it's that player's part.
 - **Tablature** for 4-string bass and 6-string guitar, under a staff (**Bass
   + tab** or **Guitar + tab** for a new score, or ⋯ → Tablature). It shows the
   staff's notes on strings and frets, chosen near the previous note. Touch a

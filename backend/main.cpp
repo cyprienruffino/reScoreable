@@ -37,6 +37,8 @@
 
 #include <iostream>
 #include <locale>
+#include <map>
+#include <ranges>
 #include <set>
 
 #include <poll.h>
@@ -359,6 +361,13 @@ public:
             }
             sendInk();
             return;
+        } else if (action == "transposeStaff") {
+            // Shown written for a transposing instrument
+            const QJsonObject described = QJsonDocument::fromJson(QByteArray::fromStdString(m_score.describe(Score::sourceId(id)))).object();
+            m_score.setTransposed(described.value("staff").toInt(), command.value("instrument").toString().toStdString());
+            saveView();
+            reengrave();
+            edited = false;
         } else if (action == "multiRests") {
             m_score.setMultiRests(command.value("on").toBool());
             saveView();
@@ -795,6 +804,12 @@ private:
         }
         m_score.setHidden(hidden, view.value("chordSymbolsHidden").toBool());
         m_score.setMultiRests(view.value("multiRests").toBool());
+        for (const auto &[n, instrument] : std::map(m_score.transposedStaves())) {
+            m_score.setTransposed(n, ""); // the last score's
+        }
+        for (int n : m_score.staffList() | std::views::keys) {
+            m_score.setTransposed(n, view.value("transposed").toObject().value(QString::number(n)).toString().toStdString());
+        }
     }
 
     void saveView()
@@ -804,11 +819,15 @@ private:
         for (int n : m_score.hiddenStaves()) {
             hidden.append(n);
         }
-        if (hidden.isEmpty() && !m_score.chordSymbolsHidden() && !m_score.multiRests()) {
+        QJsonObject transposed;
+        for (const auto &[n, instrument] : m_score.transposedStaves()) {
+            transposed[QString::number(n)] = QString::fromStdString(instrument);
+        }
+        if (hidden.isEmpty() && !m_score.chordSymbolsHidden() && !m_score.multiRests() && transposed.isEmpty()) {
             views.remove(m_path);
         } else {
             views[m_path] = QJsonObject { { "hiddenStaves", hidden }, { "chordSymbolsHidden", m_score.chordSymbolsHidden() },
-                { "multiRests", m_score.multiRests() } };
+                { "multiRests", m_score.multiRests() }, { "transposed", transposed } };
         }
         m_settings["views"] = views;
         writeFile(settingsPath(), QJsonDocument(m_settings).toJson());

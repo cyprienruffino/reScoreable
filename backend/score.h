@@ -8,6 +8,7 @@
 
 #include "pugixml.hpp"
 
+#include <map>
 #include <set>
 #include <string>
 #include <unordered_set>
@@ -146,6 +147,13 @@ public:
     void setHidden(const std::set<int> &staves, bool chordSymbols);
     const std::set<int> &hiddenStaves() const { return m_hiddenStaves; }
     bool chordSymbolsHidden() const { return m_chordSymbolsHidden; }
+    // A staff shown written for a transposing instrument: "Bb", "Eb", "F",
+    // "A" (sounding a major second, major sixth, fifth, minor third below
+    // what's written), or "" at concert pitch. The score stays at concert
+    // pitch; notes written on that staff are read as written for it.
+    void setTransposed(int staff, const std::string &instrument);
+    std::string transposedOf(int staff) const;
+    const std::map<int, std::string> &transposedStaves() const { return m_transposed; }
     // Measures of rest in a row shown as one multi-measure rest
     void setMultiRests(bool on) { m_multiRests = on; }
     bool multiRests() const { return m_multiRests; }
@@ -194,6 +202,8 @@ private:
     void meterOf(pugi::xml_node measure, int *count, int *unit) const;
     void hideParts(pugi::xml_node root) const;
     void joinRests(pugi::xml_node root) const;
+    void transposeStaves(pugi::xml_node root) const;
+    int writtenSteps(pugi::xml_node staff) const; // diatonic steps written above concert
     pugi::xml_node emptyStaffMeasure(pugi::xml_node staff);
     double beatOf(pugi::xml_node measure, pugi::xml_node control) const;
     void addTablature(pugi::xml_node root) const;
@@ -238,4 +248,5 @@ private:
     std::set<int> m_hiddenStaves;
     bool m_chordSymbolsHidden = false;
     bool m_multiRests = false;
+    std::map<int, std::string> m_transposed;
 };

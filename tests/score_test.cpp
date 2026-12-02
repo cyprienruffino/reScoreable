@@ -478,6 +478,26 @@ int main()
         check(countText(slashes.playedMei(), R"(head.shape="slash")") == 0, "not played");
         check(slashes.describe(slashes.toggleSlashes(first)).find(R"("kind":"mRest")") != std::string::npos, "toggled off: a measure rest");
     }
+    // Transposing instruments: shown written for them, kept at concert pitch
+    {
+        Score horn;
+        horn.create({}); // treble, C major
+        const std::string first = horn.setNote(horn.firstEvent(), 6, 4, 0); // G4 (top line F5, 6 steps down)
+        horn.setChordSymbol(first, "Bb7");
+        horn.setTransposed(1, "Bb");
+        const std::string engraved = horn.engravingMei();
+        check(countText(engraved, R"(keysig="2s")") >= 1, "B♭ instruments read in D", engraved);
+        check(countText(engraved, R"(pname="a" oct="4")") == 1 && countText(engraved, ">C7<") == 1, "G4 written A4, B♭7 written C7", engraved);
+        check(countText(horn.mei(), R"(pname="g" oct="4")") == 1 && countText(horn.mei(), ">Bb7<") == 1, "the score stays at concert pitch");
+        check(engraves(engraved), "and engraves");
+        // Written on the staff as shown: A4 written is G4 concert
+        const std::string next = horn.setNote(horn.nextEvent(first, 1), 5, 4, 0);
+        check(horn.describe(next).find(R"("pname":"g","oct":4)") != std::string::npos, "notes written for it", horn.describe(next));
+        horn.setTransposed(1, "Eb");
+        check(countText(horn.engravingMei(), R"(pname="e" oct="5")") == 2, "E♭: a major sixth up", horn.engravingMei());
+        horn.setTransposed(1, "");
+        check(countText(horn.engravingMei(), R"(keysig="2s")") == 0, "and back to concert pitch");
+    }
     // Measure repeats (%): the staff's measure is the previous one again
     {
         Score repeats;

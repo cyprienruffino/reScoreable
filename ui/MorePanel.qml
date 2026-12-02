@@ -154,6 +154,23 @@ Rectangle {
                 }
             }
         }
+        // Shown written for a transposing instrument; the score stays at
+        // concert pitch
+        Text { text: "Written for"; font.pixelSize: 26 }
+        Flow {
+            width: parent.width
+            spacing: 8
+            Repeater {
+                model: [["", "Concert pitch"], ["Bb", "B♭"], ["Eb", "E♭"], ["F", "F"], ["A", "A"]]
+                delegate: Chip {
+                    text: modelData[1]
+                    minimumWidth: 96
+                    enabled: panel.hasEvent
+                    checked: panel.hasEvent && (panel.selection.transposed || "") === modelData[0]
+                    onClicked: panel.command("transposeStaff", { instrument: modelData[0] })
+                }
+            }
+        }
         Text { text: "Tablature under this staff"; font.pixelSize: 26 }
         Flow {
             width: parent.width
