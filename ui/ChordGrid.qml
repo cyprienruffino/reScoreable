@@ -261,6 +261,32 @@ Rectangle {
         }
     }
 
+    // Swiping a finger left or right turns the page, as on the score: on top
+    // of the boxes, which take the finger, and passive, so taps still reach
+    // them
+    Item {
+        anchors.fill: parent
+        z: 10
+        PointHandler {
+            acceptedDevices: PointerDevice.TouchScreen
+            property real dx: 0
+            property real dy: 0
+            onTranslationChanged: {
+                dx = translation.x
+                dy = translation.y
+            }
+            onActiveChanged: {
+                if (!active && Math.abs(dx) > 120 && Math.abs(dx) > 2 * Math.abs(dy)) {
+                    grid.page = Math.max(1, Math.min(grid.pages, grid.page + (dx < 0 ? 1 : -1)))
+                }
+                if (!active) {
+                    dx = 0
+                    dy = 0
+                }
+            }
+        }
+    }
+
     Text {
         id: hint
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 24 }
