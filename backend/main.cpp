@@ -554,6 +554,7 @@ public:
 private:
     void reengrave()
     {
+        m_engraver.setTablature(m_score.hasTablature());
         if (!m_engraver.loadMei(m_score.engravingMei())) {
             sendError(QStringLiteral("Verovio couldn't engrave the score"));
         }
@@ -790,6 +791,7 @@ private:
         timer.start();
         const std::string mei = m_score.engravingMei();
         const std::string excerpt = m_score.excerpt(first, end);
+        m_engraver.setTablature(m_score.hasTablature());
         m_excerptTime = timer.nsecsElapsed() / 1e6;
         m_engraver.loadExcerpt(excerpt, m_page);
         m_engraver.loadMeiInBackground(mei);

@@ -224,7 +224,8 @@ void Engraver::applyOptions(vrv::Toolkit &toolkit, int width, int height, int si
         "footer": "none",
         "svgViewBox": true,
         "svgRemoveXlink": true,
-        "svgAdditionalAttribute": ["staff@n", "layer@n"]
+        "svgAdditionalAttribute": ["staff@n", "layer@n"],
+        "lyricSize": )" + std::string(m_tablature ? "6" : "4.5") + R"(
     })");
     // For trying Verovio options while profiling
     if (const char *extra = std::getenv("SCORE_VEROVIO_OPTIONS")) {
@@ -265,6 +266,15 @@ void Engraver::setPageSize(int width, int height)
     applyOptions(width, height, m_scale);
     m_toolkit->RedoLayout();
     findPageStarts();
+}
+
+void Engraver::setTablature(bool tablature)
+{
+    if (tablature != m_tablature) {
+        waitForBackground();
+        m_tablature = tablature;
+        applyOptions(m_width, m_height, m_scale);
+    }
 }
 
 void Engraver::setScale(int scale)

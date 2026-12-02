@@ -88,6 +88,9 @@ public:
     // The notation's size on screen, in percent of Verovio's default
     void setScale(int scale);
     int scale() const { return m_scale; }
+    // Scores with tablature get larger fret numbers (Verovio sizes them as
+    // lyrics, so lyrics grow too); applies from the next load
+    void setTablature(bool tablature);
     int pageCount() const;
 
     // Draws a page (from 1) at the page size, and lists its elements
@@ -126,4 +129,5 @@ private:
     int m_width = 954;
     int m_height = 1500;
     int m_scale = 100;
+    bool m_tablature = false;
 };
