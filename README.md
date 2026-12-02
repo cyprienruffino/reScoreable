@@ -21,7 +21,8 @@ MIDI.
 - **⋯** holds the rest, and shows which are on: staccato, accent, tenuto,
   marcato, fermata, slurs, triplets, chord symbols (built from root, quality
   and bass), lyrics (typed syllable by syllable), tempo, text, dynamics;
-  inserting, deleting, copying and pasting measures; repeat, double and final
+  inserting, deleting, copying and pasting measures; measure repeats (%,
+  shown in the chord grid too); repeat, double and final
   barlines; the staff's clef, the key, and transposing the whole score.
 - **Any clef**: treble, bass, piano (grand staff), treble 8vb, bass 8vb,
   alto, tenor.

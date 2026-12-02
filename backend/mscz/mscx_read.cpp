@@ -431,7 +431,7 @@ struct Reader {
                     end = to;
                 }
                 tick = to < Frac(0) ? Frac(0) : to;
-            } else if (name == "Chord" || name == "Rest") {
+            } else if (name == "Chord" || name == "Rest" || name == "MeasureRepeat") {
                 if (tick < end) {
                     w->add("overlapping notes in a voice dropped");
                     continue;
@@ -441,8 +441,10 @@ struct Reader {
                 ev.id = newId(name == "Chord" ? "c" : "r");
                 std::string dt = txt(e, "durationType");
                 bool ok = true;
-                if (dt == "measure") {
+                if (dt == "measure" || name == "MeasureRepeat") {
                     ev.kind = Event::MRest;
+                    ev.repeat = name == "MeasureRepeat";
+                    if (ev.repeat && e.child("subtype").text().as_int(1) != 1) w->add("repeats of several measures read as one");
                 } else {
                     ev.dur = durFromType(dt, &ok);
                     if (!ok) w->add("unsupported duration " + dt);
@@ -520,6 +522,7 @@ struct Reader {
                         // a measure rest that is not the measure's length: write it as rests
                         w->add("measure rest of an unusual length converted");
                         ev.kind = Event::Rest;
+                        ev.repeat = false;
                         int dur, dots;
                         bool found = false;
                         for (int d : {1, 2, 4, 8, 16, 32})

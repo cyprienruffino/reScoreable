@@ -447,6 +447,13 @@ struct Writer {
                 add(loc, "fractions", measureLen[mi].str());
                 return;
             }
+            if (ev.repeat) {
+                pugi::xml_node r = add(voice, "MeasureRepeat");
+                add(r, "subtype", 1);
+                add(r, "durationType", "measure");
+                add(r, "duration", measureLen[mi].str());
+                return;
+            }
             pugi::xml_node r = add(voice, "Rest");
             if (!ev.visible) add(r, "visible", 0);
             add(r, "durationType", "measure");
@@ -942,6 +949,10 @@ struct Writer {
                     }
                 std::sort(voices.begin(), voices.end());
                 if (voices.empty() || voices.front().first != 0) voices.insert(voices.begin(), {0, -1});
+                // A measure repeat (%) is counted on the measure, before its voices
+                if (smi >= 0 && !m.staves[smi].layers.empty() && m.staves[smi].layers[0].events.size() == 1
+                    && m.staves[smi].layers[0].events[0].repeat)
+                    add(mn, "measureRepeatCount", 1);
                 for (auto [v, li] : voices) addVoice(mn, mi, si, smi, li, v);
             }
         }

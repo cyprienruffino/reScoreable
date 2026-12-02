@@ -85,6 +85,10 @@ public:
     // Turns an event into a triplet of rests, each half its length, or a
     // triplet holding the event back into a rest of its length
     std::string toggleTriplet(const std::string &eventId);
+    // The event's staff, in its measure: the previous measure again (a
+    // measure repeat, %), or back to a measure rest. Chord symbols and other
+    // text stay at their beats.
+    std::string toggleMeasureRepeat(const std::string &eventId);
     // A chord symbol ("Cmaj7", "F#m7b5/E") on the event, or "" to remove it
     std::string setChordSymbol(const std::string &eventId, const std::string &symbol);
     // The lyric syllable under a note (verse 1), "" to remove it; a trailing

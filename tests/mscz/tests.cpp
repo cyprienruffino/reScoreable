@@ -277,9 +277,13 @@ static void tablatureTests(const std::string &root)
     const std::string back = mscxToMei(mscx, &warnings);
     CHECK(back.find(R"(type="tab-of-1")") != std::string::npos && back.find(R"(tab.strings="g2 d2 a1 e1")") != std::string::npos, "reads back linked to its staff: " + back);
     CHECK(back.find(R"(tab.course="2" tab.fret="10")") != std::string::npos, "the staff's notes keep their frets");
+    // Its second measure is the first again (%), on both staves
+    CHECK(mscx.find("<measureRepeatCount>1</measureRepeatCount>") != std::string::npos && mscx.find("<MeasureRepeat>") != std::string::npos, "a MuseScore measure repeat");
+    CHECK(back.find("<mRpt") != std::string::npos, "reads back as a measure repeat");
     const std::string xml = meiToMusicXml(mei, &warnings);
     CHECK(xml.find("<sign>TAB</sign>") != std::string::npos && xml.find("<staff-tuning line=\"1\">") != std::string::npos, "a MusicXML tablature part");
     CHECK(xml.find("<string>2</string>") != std::string::npos && xml.find("<fret>10</fret>") != std::string::npos, "with strings and frets");
+    CHECK(xml.find(R"(<measure-repeat type="start">1</measure-repeat>)") != std::string::npos, "a MusicXML measure repeat");
     // Without the staff above: the tablature's notes become one
     std::string alone = mscx;
     const size_t part = alone.find("<Part id=\"1\">");

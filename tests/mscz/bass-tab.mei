@@ -34,12 +34,12 @@
             <measure n="2" xml:id="e11">
               <staff n="1" xml:id="e21">
                 <layer n="1" xml:id="e31">
-                  <mRest xml:id="e41" />
+                  <mRpt xml:id="e41" />
                 </layer>
               </staff>
               <staff xml:id="e21-tab" n="2">
                 <layer n="1" xml:id="e31-tab">
-                  <mSpace xml:id="e41-tab" />
+                  <mRpt xml:id="e41-tab" />
                 </layer>
               </staff>
             </measure>

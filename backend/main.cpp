@@ -485,6 +485,8 @@ public:
         } else if (action == "text") {
             selected = m_score.setText(id, command.value("kind").toString().toStdString(),
                 command.value("text").toString().trimmed().toStdString());
+        } else if (action == "measureRepeat") {
+            selected = m_score.toggleMeasureRepeat(id);
         } else if (action == "triplet") {
             selected = m_score.toggleTriplet(id);
         } else if (action == "chordSymbol") {

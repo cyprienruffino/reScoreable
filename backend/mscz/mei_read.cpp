@@ -481,10 +481,11 @@ struct Reader {
                 setDur(n, &ev);
                 readEventChildren(n, &ev);
                 layer->events.push_back(ev);
-            } else if (name == "mRest" || name == "mSpace" || name == "multiRest") {
+            } else if (name == "mRest" || name == "mSpace" || name == "multiRest" || name == "mRpt") {
                 Event ev;
                 ev.kind = Event::MRest;
                 ev.visible = name != "mSpace";
+                ev.repeat = name == "mRpt";
                 ev.id = attr(n, "xml:id");
                 if (ev.id.empty()) ev.id = newId("r");
                 else usedIds.insert(ev.id);

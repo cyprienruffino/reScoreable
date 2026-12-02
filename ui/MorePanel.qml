@@ -20,7 +20,7 @@ Rectangle {
     signal read()
     signal text(string kind, string label, string current)
 
-    readonly property bool hasEvent: ["note", "chord", "rest", "mRest"].indexOf(selection.kind) >= 0
+    readonly property bool hasEvent: ["note", "chord", "rest", "mRest", "mRpt"].indexOf(selection.kind) >= 0
     readonly property bool hasNote: selection.kind === "note" || selection.kind === "chord"
     function hasArtic(artic) {
         return (selection.artic || "").indexOf(" " + artic + " ") >= 0
@@ -81,6 +81,7 @@ Rectangle {
             Chip { text: "Delete"; enabled: panel.hasEvent; onClicked: panel.command("deleteMeasure", {}) }
             Chip { text: "Copy"; enabled: panel.hasEvent; onClicked: panel.command("copyMeasure", {}) }
             Chip { text: "Paste"; enabled: panel.hasEvent && panel.canPaste; onClicked: panel.command("pasteMeasure", {}) }
+            Chip { text: "% same again"; enabled: panel.hasEvent; checked: panel.selection.kind === "mRpt"; onClicked: panel.command("measureRepeat", {}) }
         }
         Flow {
             width: parent.width

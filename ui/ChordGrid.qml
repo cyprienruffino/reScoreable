@@ -217,6 +217,13 @@ Rectangle {
                         ctx.stroke()
                     }
                 }
+                Text {
+                    anchors.centerIn: parent
+                    visible: !!cell.modelData.repeat && cell.chords.length === 0
+                    text: "%"
+                    font.pixelSize: 40
+                    font.bold: true
+                }
                 Repeater {
                     model: cell.chords
                     delegate: Text {

@@ -431,6 +431,28 @@ int main()
         check(countText(bass.mei(), "<note ") == undoBefore, "in one undo step");
         check(!bass.removeTablature(first).empty() && countText(bass.engravingMei(), "<tabGrp ") == 0, "the tablature can be removed");
     }
+    // Measure repeats (%): the staff's measure is the previous one again
+    {
+        Score repeats;
+        NewScoreOptions o;
+        o.instrument = "bass-tab";
+        repeats.create(o);
+        check(repeats.toggleMeasureRepeat(repeats.firstEvent()).empty(), "the first measure has none to repeat");
+        std::string second = repeats.firstEvent();
+        while (repeats.describe(second).find(R"("measureN":2)") == std::string::npos) {
+            second = repeats.nextEvent(second, 1);
+        }
+        check(!repeats.setChordSymbol(second, "G7").empty(), "a chord on the second measure");
+        const std::string repeat = repeats.toggleMeasureRepeat(second);
+        check(repeats.describe(repeat).find(R"("kind":"mRpt")") != std::string::npos, "a measure repeat", repeats.describe(repeat));
+        const std::string engraved = repeats.engravingMei();
+        check(countText(engraved, "<mRpt ") == 2, "on the staff and its tablature", engraved);
+        check(countText(engraved, "G7") == 1 && engraves(engraved), "keeping the chord, and engraving", engraved);
+        const std::string note = repeats.setNote(repeat, 4, 4, 0);
+        check(repeats.describe(note).find(R"("kind":"note")") != std::string::npos, "a note written over it replaces it");
+        repeats.undo();
+        check(repeats.describe(repeats.toggleMeasureRepeat(repeat)).find(R"("kind":"mRest")") != std::string::npos, "toggled off: a measure rest");
+    }
     std::printf("%s\n", failures ? "FAILED" : "all passed");
     (void)last;
     (void)second;

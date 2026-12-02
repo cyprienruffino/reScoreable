@@ -43,7 +43,7 @@ int fittingDuration(int ticks)
 bool isEvent(std::string_view name)
 {
     return name == "note" || name == "rest" || name == "chord" || name == "mRest" || name == "space"
-        || name == "tuplet" || name == "mSpace";
+        || name == "tuplet" || name == "mSpace" || name == "mRpt";
 }
 
 struct ClefSpec {
@@ -396,7 +396,7 @@ int Score::measureLength(pugi::xml_node measure) const
             for (pugi::xml_node layer : staff.children("layer")) {
                 int total = 0;
                 for (const Event &event : events(layer)) {
-                    if (std::strcmp(event.node.name(), "mRest") != 0) {
+                    if (std::strcmp(event.node.name(), "mRest") != 0 && std::strcmp(event.node.name(), "mRpt") != 0) {
                         total += event.length;
                     }
                 }
@@ -413,7 +413,7 @@ int Score::measureLength(pugi::xml_node measure) const
 int Score::eventLength(pugi::xml_node node) const
 {
     const std::string_view name = node.name();
-    if (name == "mRest" || name == "mSpace") {
+    if (name == "mRest" || name == "mSpace" || name == "mRpt") {
         return measureLength(ancestor(node, "measure"));
     }
     if (name == "tuplet" || name == "beam") {
@@ -1034,7 +1034,14 @@ std::string Score::chordGrid() const
             out << (firstChord ? "" : ",") << R"({"beat":)" << number(beat) << R"(,"text":")" << escaped(harm.text().get()) << R"("})";
             firstChord = false;
         }
-        out << "]}";
+        // The staves shown all repeat the measure before (%)
+        bool repeat = false, other = false;
+        for (pugi::xml_node staff : measure.children("staff")) {
+            if (!m_hiddenStaves.count(staff.attribute("n").as_int())) {
+                (staff.child("layer").child("mRpt") ? repeat : other) = true;
+            }
+        }
+        out << R"(],"repeat":)" << (repeat && !other ? "true" : "false") << "}";
         first = false;
     }
     out << "]";
@@ -1418,6 +1425,8 @@ void Score::addTablature(pugi::xml_node root) const
                             }
                         }
                     }
+                } else if (name == "mRpt") {
+                    to.append_copy(child).attribute("xml:id").set_value((id + "-tab").c_str());
                 } else if (name == "rest" || name == "mRest" || name == "space" || name == "mSpace") {
                     // Rests left blank, as in printed tab
                     pugi::xml_node copy = to.append_copy(child);
@@ -1822,14 +1831,14 @@ std::string Score::setDuration(const std::string &eventId, int duration, int dot
         event = event.parent();
     }
     const std::string name = event.name();
-    if (name != "note" && name != "chord" && name != "rest" && name != "mRest") {
+    if (name != "note" && name != "chord" && name != "rest" && name != "mRest" && name != "mRpt") {
         return "";
     }
     snapshot();
     // The new node keeps the old one's content: pitch, or a chord's notes
     pugi::xml_document saved;
     saved.append_copy(event);
-    pugi::xml_node node = replaceEvent(event, name == "mRest" ? "rest" : name.c_str(), duration, dots);
+    pugi::xml_node node = replaceEvent(event, name == "mRest" || name == "mRpt" ? "rest" : name.c_str(), duration, dots);
     if (!node) {
         m_undo.pop_back();
         return "";
@@ -2375,6 +2384,45 @@ std::string Score::toggleSlur(const std::string &eventId)
     slur.append_attribute("startid") = start.c_str();
     slur.append_attribute("endid") = (std::string("#") + next.attribute("xml:id").value()).c_str();
     return eventId;
+}
+
+std::string Score::toggleMeasureRepeat(const std::string &eventId)
+{
+    pugi::xml_node staff = ancestor(byId(sourceId(eventId)), "staff");
+    pugi::xml_node measure = ancestor(staff, "measure");
+    pugi::xml_node previous = measure.previous_sibling("measure");
+    if (!staff || !previous) {
+        return ""; // nothing to repeat
+    }
+    snapshot();
+    const bool repeating = bool(staff.child("layer").child("mRpt"));
+    // Text on the staff's events goes to its beat
+    for (pugi::xml_node control : measure.children()) {
+        const std::string_view name = control.name();
+        if (!control.attribute("startid") || (name != "harm" && name != "tempo" && name != "reh" && name != "dir" && name != "dynam")) {
+            continue;
+        }
+        if (ancestor(byId(std::string(control.attribute("startid").value()).substr(1)), "staff") != staff) {
+            continue;
+        }
+        const double beat = beatOf(measure, control);
+        control.remove_attribute("startid");
+        char text[32];
+        control.append_attribute("tstamp") = std::string(text, std::to_chars(text, text + sizeof text, beat > 0 ? beat : 1).ptr).c_str();
+    }
+    while (pugi::xml_node layer = staff.child("layer")) {
+        staff.remove_child(layer);
+    }
+    pugi::xml_node layer = staff.append_child("layer");
+    layer.append_attribute("xml:id") = newId().c_str();
+    layer.append_attribute("n") = 1;
+    pugi::xml_node event = layer.append_child(repeating ? "mRest" : "mRpt");
+    event.append_attribute("xml:id") = newId().c_str();
+    if (!repeating) {
+        event.append_attribute("num.visible") = "false"; // Verovio counts them otherwise
+    }
+    beamAll(); // drops slurs and ties into what was there
+    return event.attribute("xml:id").value();
 }
 
 std::string Score::toggleTriplet(const std::string &eventId)

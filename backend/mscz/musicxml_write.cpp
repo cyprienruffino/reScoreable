@@ -247,6 +247,7 @@ private:
         (void)staffIndex;
         Meter meter = m_score.meter;
         int number = 1;
+        bool repeating = false;
         for (size_t mi = 0; mi < m_score.measures.size(); mi++) {
             const Measure &m = m_score.measures[mi];
             if (m.meter) {
@@ -260,6 +261,10 @@ private:
             } else {
                 number++;
             }
+            const auto staff = std::find_if(m.staves.begin(), m.staves.end(), [&](const StaffMeasure &s) { return s.n == sd.n; });
+            // A measure repeat (%): its measure rest marked as one
+            const bool repeat = staff != m.staves.end() && !staff->layers.empty() && staff->layers[0].events.size() == 1
+                && staff->layers[0].events[0].repeat;
             if (m.left == "rptstart") {
                 pugi::xml_node bar = add(measure, "barline");
                 bar.append_attribute("location") = "left";
@@ -310,7 +315,12 @@ private:
                     writeClef(attributesNode(), clef->second);
                 }
             }
-            const auto staff = std::find_if(m.staves.begin(), m.staves.end(), [&](const StaffMeasure &s) { return s.n == sd.n; });
+
+            if (repeat != repeating) {
+                pugi::xml_node style = add(add(attributesNode(), "measure-style"), "measure-repeat", repeat ? "1" : "");
+                style.append_attribute("type") = repeat ? "start" : "stop";
+                repeating = repeat;
+            }
             if (staff != m.staves.end()) {
                 writeMeasure(measure, m, *staff, sd.n);
             } else {

@@ -99,6 +99,7 @@ struct Event {
     Clef clef; // ClefChange
     bool beamBreak = false; // from MuseScore BeamMode "no"/"begin"
     bool beamStart = false;
+    bool repeat = false; // MRest: the previous measure again (%)
     bool isChordRest() const { return kind == Chord || kind == Rest || kind == MRest || kind == Space; }
 };
 

@@ -61,7 +61,7 @@ std::string withBreaks(const std::string &mei, const std::set<std::string> &syst
 
 // Element classes reported to the frontend
 const std::set<std::string> elementKinds = { "note", "rest", "mRest", "chord", "measure", "clef", "keySig",
-    "meterSig", "dir", "dynam", "harm", "verse", "syl", "tie", "slur", "space", "mSpace", "tuplet" };
+    "meterSig", "dir", "dynam", "harm", "verse", "syl", "tie", "slur", "space", "mSpace", "tuplet", "mRpt" };
 
 // Numbers in SVG, whatever the locale: Qt sets the C library's to the
 // system's, where 0.1 may be written 0,1

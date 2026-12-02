@@ -206,8 +206,9 @@ struct Writer {
             return;
         }
         case Event::MRest: {
-            pugi::xml_node r = parent.append_child(ev.visible && !inTab ? "mRest" : "mSpace");
+            pugi::xml_node r = parent.append_child(ev.repeat ? "mRpt" : ev.visible && !inTab ? "mRest" : "mSpace");
             setId(r, ev.id);
+            if (ev.repeat) r.append_attribute("num.visible") = "false";
             return;
         }
         case Event::Rest:

@@ -108,7 +108,7 @@ Rectangle {
     property bool selectedNotWritten: false
 
     readonly property var selection: state.selection || ({})
-    readonly property bool hasEvent: ["note", "chord", "rest", "mRest"].indexOf(selection.kind) >= 0
+    readonly property bool hasEvent: ["note", "chord", "rest", "mRest", "mRpt"].indexOf(selection.kind) >= 0
     readonly property bool hasNote: selection.kind === "note"
 
     readonly property var durationNames: ({ 1: "Whole", 2: "Half", 4: "Quarter", 8: "Eighth", 16: "16th", 32: "32nd", 64: "64th" })
@@ -130,6 +130,8 @@ Rectangle {
             text = rhythm + " rest"
         } else if (s.kind === "mRest") {
             text = "Measure rest"
+        } else if (s.kind === "mRpt") {
+            text = "Measure repeat"
         } else {
             text = s.kind
         }
@@ -215,7 +217,7 @@ Rectangle {
         let best = null
         let bestDistance = Infinity
         for (const element of layout.elements || []) {
-            if (element.staff !== staff.id || ["note", "chord", "rest", "mRest", "space", "mSpace"].indexOf(element.kind) < 0
+            if (element.staff !== staff.id || ["note", "chord", "rest", "mRest", "space", "mSpace", "mRpt"].indexOf(element.kind) < 0
                     || (element.layer || 1) !== voice) {
                 continue
             }
@@ -285,7 +287,7 @@ Rectangle {
         let best = null
         let bestDistance = 60
         for (const element of layout.elements || []) {
-            if (["note", "chord", "rest", "mRest"].indexOf(element.kind) < 0) {
+            if (["note", "chord", "rest", "mRest", "mRpt"].indexOf(element.kind) < 0) {
                 continue
             }
             const dx = Math.max(element.x - x, 0, x - element.x - element.w)
