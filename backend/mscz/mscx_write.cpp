@@ -347,6 +347,8 @@ struct Writer {
             if (bass != -100) add(info, "bass", bass);
             break;
         }
+        case Control::Mark:
+            break; // on the measure
         case Control::Dir:
         case Control::Reh: {
             pugi::xml_node d = add(voice, c.kind == Control::Reh ? "RehearsalMark" : "StaffText");
@@ -938,6 +940,28 @@ struct Writer {
                     bool startRepeat = m.left == "rptstart" || m.left == "rptboth" ||
                                        (mi > 0 && score.measures[mi - 1].right == "rptboth");
                     if (startRepeat) add(mn, "startRepeat");
+                    // Stage directions, as MuseScore's markers and jumps
+                    for (const Control &c : m.controls) {
+                        if (c.kind != Control::Mark) continue;
+                        if (c.mark.rfind("dc", 0) == 0 || c.mark.rfind("ds", 0) == 0) {
+                            pugi::xml_node j = add(mn, "Jump");
+                            add(j, "text", c.text);
+                            add(j, "jumpTo", c.mark[1] == 'c' ? "start" : "segno");
+                            const bool toCoda = c.mark.ends_with("Coda"), toFine = c.mark.ends_with("Fine");
+                            add(j, "style", "repeat_right");
+                            add(j, "playUntil", toFine ? "fine" : toCoda ? "coda" : "end");
+                            add(j, "continueAt", toCoda ? "codab" : "");
+                        } else {
+                            pugi::xml_node k = add(mn, "Marker");
+                            const std::string type = c.mark == "coda" ? "codab" : c.mark == "toCoda" ? "coda" : c.mark;
+                            add(k, "markerType", type);
+                            // The segno and coda at the start, the others at the end
+                            add(k, "style", c.mark == "segno" || c.mark == "coda" ? "repeat_left" : "repeat_right");
+                            if (c.mark == "segno" || c.mark == "coda") add(add(k, "text"), "sym", c.mark);
+                            else add(k, "text", c.text);
+                            add(k, "label", type);
+                        }
+                    }
                     if (m.right == "rptend" || m.right == "rptboth") add(mn, "endRepeat", 2);
                     bool pickup = mi == 0 && measureLen[mi] < measureMeter[mi].len();
                     if (pickup || m.irregular)

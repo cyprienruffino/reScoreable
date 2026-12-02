@@ -386,6 +386,8 @@ private:
                 add(add(type, "dynamics"), c.text.c_str());
             } else if (c.kind == Control::Reh) {
                 add(type, "rehearsal", c.text);
+            } else if (c.kind == Control::Mark && (c.mark == "segno" || c.mark == "coda")) {
+                add(type, c.mark.c_str());
             } else if (c.kind == Control::Tempo && c.mm > 0) {
                 if (!c.text.empty() && c.text.find('=') == std::string::npos) {
                     add(type, "words", c.text);
@@ -399,6 +401,15 @@ private:
             }
             if (offset) {
                 add(direction, "offset", offset);
+            }
+            if (c.kind == Control::Mark) {
+                // What it does, for playing
+                pugi::xml_node sound = add(direction, "sound");
+                if (c.mark == "segno" || c.mark == "coda") sound.append_attribute(c.mark.c_str()) = c.mark.c_str();
+                if (c.mark == "toCoda") sound.append_attribute("tocoda") = "coda";
+                if (c.mark == "fine") sound.append_attribute("fine") = "yes";
+                if (c.mark.rfind("dc", 0) == 0) sound.append_attribute("dacapo") = "yes";
+                if (c.mark.rfind("ds", 0) == 0) sound.append_attribute("dalsegno") = "segno";
             }
             if (c.kind == Control::Tempo && c.mm > 0) {
                 const double quarters = c.mm * 4.0 / (c.mmUnit > 0 ? c.mmUnit : 4);

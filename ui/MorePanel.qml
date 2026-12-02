@@ -110,6 +110,24 @@ Rectangle {
                 Chip { text: "double ||"; enabled: panel.hasEvent; checked: panel.selection.barRight === "dbl"; onClicked: panel.command("barline", { barline: "dbl" }) }
                 Chip { text: "final"; enabled: panel.hasEvent; checked: panel.selection.barRight === "end"; onClicked: panel.command("barline", { barline: "end" }) }
             }
+            // Stage directions: at the measure's start, or its end
+            Text { text: "Stage directions"; font.pixelSize: 26 }
+            Flow {
+                width: parent.width
+                spacing: 8
+                Repeater {
+                    model: [["segno", "Segno"], ["coda", "Coda"], ["toCoda", "To Coda"], ["fine", "Fine"],
+                        ["dc", "D.C."], ["dcFine", "D.C. al Fine"], ["dcCoda", "D.C. al Coda"], ["ds", "D.S."], ["dsFine", "D.S. al Fine"],
+                        ["dsCoda", "D.S. al Coda"]]
+                    delegate: Chip {
+                        text: modelData[1]
+                        minimumWidth: 100
+                        enabled: panel.hasEvent
+                        checked: (panel.selection.marks || "").indexOf(" " + modelData[0] + " ") >= 0
+                        onClicked: panel.command("stageMark", { mark: modelData[0] })
+                    }
+                }
+            }
 
             Row {
                 spacing: 8

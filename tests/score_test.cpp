@@ -498,6 +498,20 @@ int main()
         horn.setTransposed(1, "");
         check(countText(horn.engravingMei(), R"(keysig="2s")") == 0, "and back to concert pitch");
     }
+    // Stage directions
+    {
+        Score stage;
+        stage.create({});
+        const std::string first = stage.firstEvent();
+        stage.toggleStageMark(first, "segno");
+        stage.toggleStageMark(first, "dsCoda");
+        check(stage.describe(first).find(R"("marks":" segno dsCoda ")") != std::string::npos, "a segno and a D.S. al Coda", stage.describe(first));
+        stage.toggleStageMark(first, "fine");
+        check(countText(stage.mei(), "D.S. al Coda") == 0 && countText(stage.mei(), ">Fine<") == 1, "one at the end", stage.mei());
+        check(engraves(stage.engravingMei()), "engraved");
+        stage.toggleStageMark(first, "segno");
+        check(countText(stage.mei(), "segno") == 0, "and toggled off");
+    }
     // Measure repeats (%): the staff's measure is the previous one again
     {
         Score repeats;

@@ -469,6 +469,24 @@ struct Writer {
         case Control::Reh: name = "reh"; break;
         case Control::Tempo: name = "tempo"; break;
         case Control::Slur: name = "slur"; break;
+        case Control::Mark: name = "repeatMark"; break;
+        }
+        if (c.kind == Control::Mark) {
+            static const std::map<std::string, const char *> funcs = { { "segno", "segno" }, { "coda", "coda" }, { "toCoda", "coda" },
+                { "fine", "fine" }, { "dc", "daCapo" }, { "dcFine", "daCapoAlFine" }, { "dcCoda", "daCapo" }, { "ds", "dalSegno" },
+                { "dsFine", "dalSegno" }, { "dsCoda", "dalSegno" } };
+            pugi::xml_node n = mn.append_child(name);
+            n.append_attribute("type") = c.mark.c_str();
+            n.append_attribute("func") = funcs.count(c.mark) ? funcs.at(c.mark) : "segno";
+            n.append_attribute("staff") = c.staff;
+            n.append_attribute("place") = "above";
+            n.append_attribute("tstamp") = tstamp(markAtEnd(c.mark) ? m.len : Frac(0)).c_str();
+            if (!markText(c.mark).empty()) {
+                pugi::xml_node rend = n.append_child("rend");
+                if (markAtEnd(c.mark)) rend.append_attribute("halign") = "right";
+                rend.append_child(pugi::node_pcdata).set_value(markText(c.mark).c_str());
+            }
+            return;
         }
         if (c.kind == Control::Slur) {
             if (!index.count(c.startid) || !index.count(c.endid)) return;

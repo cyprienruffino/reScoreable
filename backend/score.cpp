@@ -1435,7 +1435,7 @@ void Score::hideParts(pugi::xml_node root) const
         }
         for (pugi::xml_node child : measure.children()) {
             const std::string_view name = child.name();
-            const bool shared = name == "harm" || name == "tempo" || name == "reh";
+            const bool shared = name == "harm" || name == "tempo" || name == "reh" || name == "repeatMark";
             if (name == "harm" && m_chordSymbolsHidden) {
                 removed.push_back(child);
             } else if (name == "staff" && m_hiddenStaves.count(child.attribute("n").as_int())) {
@@ -2851,6 +2851,87 @@ std::string Score::textOf(const std::string &eventId, const std::string &kind) c
     return "";
 }
 
+// Stage directions: name -> MEI repeatMark function, text (none: the
+// symbol), and whether it goes at the measure's end
+namespace {
+struct StageMark {
+    const char *func;
+    const char *text;
+    bool atEnd;
+};
+const std::map<std::string, StageMark> &stageMarks()
+{
+    static const std::map<std::string, StageMark> marks = {
+        { "segno", { "segno", "", false } },
+        { "coda", { "coda", "", false } },
+        { "toCoda", { "coda", "To Coda", true } },
+        { "fine", { "fine", "Fine", true } },
+        { "dc", { "daCapo", "D.C.", true } },
+        { "dcFine", { "daCapoAlFine", "D.C. al Fine", true } },
+        { "dcCoda", { "daCapo", "D.C. al Coda", true } },
+        { "ds", { "dalSegno", "D.S.", true } },
+        { "dsFine", { "dalSegno", "D.S. al Fine", true } },
+        { "dsCoda", { "dalSegno", "D.S. al Coda", true } },
+    };
+    return marks;
+}
+} // namespace
+
+std::string Score::toggleStageMark(const std::string &eventId, const std::string &mark)
+{
+    pugi::xml_node event = eventOf(byId(sourceId(eventId)));
+    pugi::xml_node measure = ancestor(event, "measure");
+    pugi::xml_node staff = ancestor(event, "staff");
+    const auto found = stageMarks().find(mark);
+    if (!measure || !staff || found == stageMarks().end()) {
+        return "";
+    }
+    snapshot();
+    // Off if it's there; one at each end of the measure
+    const StageMark &kind = found->second;
+    bool removed = false;
+    for (pugi::xml_node node = measure.child("repeatMark"); node;) {
+        pugi::xml_node next = node.next_sibling("repeatMark");
+        const auto other = stageMarks().find(node.attribute("type").value());
+        if (other != stageMarks().end() && other->second.atEnd == kind.atEnd) {
+            removed = removed || other->first == mark;
+            measure.remove_child(node);
+        }
+        node = next;
+    }
+    if (!removed) {
+        int count = 4, unit = 4;
+        meterOf(measure, &count, &unit);
+        pugi::xml_node node = measure.append_child("repeatMark");
+        node.append_attribute("xml:id") = newId().c_str();
+        node.append_attribute("type") = mark.c_str();
+        node.append_attribute("func") = kind.func;
+        node.append_attribute("staff") = staff.attribute("n").value();
+        node.append_attribute("place") = "above";
+        // At the end: right-aligned on the barline
+        const double beats = double(measureLength(measure)) * unit / WHOLE;
+        char text[32];
+        node.append_attribute("tstamp") = std::string(text, std::to_chars(text, text + sizeof text, kind.atEnd ? beats + 1 : 1.0).ptr).c_str();
+        if (*kind.text) {
+            pugi::xml_node rend = node.append_child("rend");
+            if (kind.atEnd) {
+                rend.append_attribute("halign") = "right";
+            }
+            rend.text().set(kind.text);
+        }
+    }
+    return eventId;
+}
+
+std::string Score::stageMarksOf(pugi::xml_node measure) const
+{
+    std::string marks = " ";
+    for (pugi::xml_node node : measure.children("repeatMark")) {
+        marks += std::string(node.attribute("type").value()) + " ";
+    }
+    return marks;
+}
+
 std::string Score::setText(const std::string &eventId, const std::string &kind, const std::string &text)
 {
     pugi::xml_node event = eventOf(byId(eventId));
@@ -3056,7 +3137,8 @@ std::string Score::describe(const std::string &id) const
         << R"(,"slur":)" << (slur ? "true" : "false") << R"(,"triplet":)" << (ancestor(event.parent(), "tuplet") ? "true" : "false")
         << R"(,"dynamic":")" << escaped(textOf(id, "dynam")) << R"(","chord":")" << escaped(chordShownAt(id)) << '"';
     if (measure) {
-        out << R"(,"barLeft":")" << measure.attribute("left").value() << R"(","barRight":")" << measure.attribute("right").value() << '"';
+        out << R"(,"barLeft":")" << measure.attribute("left").value() << R"(","barRight":")" << measure.attribute("right").value()
+            << R"(","marks":")" << stageMarksOf(measure) << '"';
     }
     if (staff) {
         out << R"(,"staff":)" << staff.attribute("n").as_int() << R"(,"clef":")" << clefOf(staff) << '"';

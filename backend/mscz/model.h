@@ -122,7 +122,7 @@ struct StaffMeasure {
 
 // Text and lines attached to a position.
 struct Control {
-    enum Kind { Dynam, Harm, Dir, Reh, Tempo, Slur }; // Reh: a rehearsal mark
+    enum Kind { Dynam, Harm, Dir, Reh, Tempo, Slur, Mark }; // Reh: a rehearsal mark; Mark: segno, D.S. al Coda…
     Kind kind = Dir;
     int staff = 1;
     int layer = 1;
@@ -133,7 +133,14 @@ struct Control {
     double mm = 0;       // Tempo: beats per minute of mmUnit
     int mmUnit = 4;
     char place = 0;      // 0, 'a', 'b'
+    // Mark: "segno", "coda" (at the measure's start), "toCoda", "fine",
+    // "dc", "dcFine", "ds", "dsCoda" (at its end)
+    std::string mark;
 };
+
+// The text a stage direction shows, or "" for the segno and coda symbols
+std::string markText(const std::string &mark);
+bool markAtEnd(const std::string &mark);
 
 struct Measure {
     std::string n;

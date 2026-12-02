@@ -290,11 +290,17 @@ static void tablatureTests(const std::string &root)
     // Its third measure is slashes
     CHECK(mscx.find("<head>slash</head>") != std::string::npos && mscx.find("<noStem>1</noStem>") != std::string::npos, "MuseScore slashes");
     CHECK(countText(back, R"(head.shape="slash")") == 4 && countText(back, R"(stem.visible="false")") == 4, "read back as slashes");
+    // Stage directions: a segno and D.S. al Coda in measure 4, a coda and Fine in 5
+    CHECK(mscx.find("<markerType>segno</markerType>") != std::string::npos && mscx.find("<markerType>codab</markerType>") != std::string::npos
+            && mscx.find("<jumpTo>segno</jumpTo>") != std::string::npos, "MuseScore markers and jumps");
+    CHECK(back.find(R"(type="segno")") != std::string::npos && back.find(R"(type="dsCoda")") != std::string::npos
+            && back.find(R"(type="coda")") != std::string::npos && back.find(R"(type="fine")") != std::string::npos, "read back: " + back);
     const std::string xml = meiToMusicXml(mei, &warnings);
     CHECK(xml.find("<sign>TAB</sign>") != std::string::npos && xml.find("<staff-tuning line=\"1\">") != std::string::npos, "a MusicXML tablature part");
     CHECK(xml.find("<string>2</string>") != std::string::npos && xml.find("<fret>10</fret>") != std::string::npos, "with strings and frets");
     CHECK(xml.find(R"(<measure-repeat type="start">1</measure-repeat>)") != std::string::npos, "a MusicXML measure repeat");
     CHECK(xml.find("<notehead>slash</notehead>") != std::string::npos && xml.find("<stem>none</stem>") != std::string::npos, "MusicXML slashes");
+    CHECK(xml.find("<segno />") != std::string::npos && xml.find(R"(dalsegno="segno")") != std::string::npos, "MusicXML segno and D.S.");
     // Without the staff above: the tablature's notes become one
     std::string alone = mscx;
     const size_t part = alone.find("<Part id=\"1\">");

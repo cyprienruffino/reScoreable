@@ -514,6 +514,8 @@ public:
                 command.value("text").toString().trimmed().toStdString());
         } else if (action == "slashes") {
             selected = m_score.toggleSlashes(id);
+        } else if (action == "stageMark") {
+            selected = m_score.toggleStageMark(id, command.value("mark").toString().toStdString());
         } else if (action == "measureRepeat") {
             selected = m_score.toggleMeasureRepeat(id);
         } else if (action == "triplet") {

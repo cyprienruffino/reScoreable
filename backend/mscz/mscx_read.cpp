@@ -299,6 +299,35 @@ struct Reader {
                 if (mn.child("endRepeat")) m.right = "rptend";
                 if (mn.child("irregular").text().as_int(0)) m.irregular = true;
                 if (mn.attribute("len")) m.metcon = false;
+                // Stage directions: markers (segno, coda…) and jumps (D.S. al Coda…)
+                for (pugi::xml_node e : mn.children()) {
+                    const std::string tag = e.name();
+                    std::string mark;
+                    if (tag == "Marker") {
+                        const std::string label = e.child("markerType") ? txt(e, "markerType") : txt(e, "label");
+                        mark = label == "segno" || label == "varsegno" ? "segno"
+                            : label == "codab" || label == "varcoda" || label == "codetta" ? "coda"
+                            : label == "coda" || label == "codasym" ? "toCoda" : label == "fine" ? "fine" : "";
+                    } else if (tag == "Jump") {
+                        const std::string to = txt(e, "jumpTo"), until = txt(e, "playUntil");
+                        const char *after = until == "fine" ? "Fine" : until == "coda" ? "Coda" : "";
+                        mark = to == "start" ? std::string("dc") + after : to == "segno" ? std::string("ds") + after : "";
+                    } else {
+                        continue;
+                    }
+                    if (mark.empty()) {
+                        w->add(tag + " " + txt(e, "label") + " dropped");
+                        continue;
+                    }
+                    Control c;
+                    c.kind = Control::Mark;
+                    c.mark = mark;
+                    c.text = markText(mark);
+                    c.staff = 1;
+                    c.place = 'a';
+                    c.pos = markAtEnd(mark) ? Frac(-1) : Frac(0); // the end, once the measure's length is known
+                    m.controls.push_back(c);
+                }
             }
             // MuseScore 2 has no <voice>: the measure holds the first voice,
             // the others after <track> elements
@@ -418,7 +447,8 @@ struct Reader {
                 }
             } else if (name == "tick" || name == "Measure" || name == "voice" || name == "startRepeat" || name == "endRepeat" ||
                        name == "irregular" || name == "stretch" || name == "LayoutBreak" || name == "vspacer" ||
-                       name == "vspacerDown" || name == "vspacerUp" || name == "noOffset" || name == "breakMultiMeasureRest") {
+                       name == "vspacerDown" || name == "vspacerUp" || name == "noOffset" || name == "breakMultiMeasureRest" ||
+                       name == "Marker" || name == "Jump") {
                 // measure properties (seen when reading MuseScore 2 measures as voices)
             } else if (name == "location") {
                 // Moves the position; forward past the content leaves a gap.
@@ -950,6 +980,9 @@ bool readMscx(const std::string &mscx, Score *score, Warnings *w, std::string *e
         else m.n = std::to_string(n++);
     }
     computeTiming(*score);
+    for (Measure &m : score->measures)
+        for (Control &c : m.controls)
+            if (c.kind == Control::Mark && c.pos < Frac(0)) c.pos = m.len;
     r.resolve();
     if (!r.hasAccidentals || old) r.inferAccidentals();
     linkTablature(score, w);

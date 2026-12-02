@@ -269,4 +269,15 @@ void linkTablature(Score *score, Warnings *w)
     }
 }
 
+std::string markText(const std::string &mark)
+{
+    static const std::map<std::string, std::string> texts = { { "toCoda", "To Coda" }, { "fine", "Fine" }, { "dc", "D.C." },
+        { "dcFine", "D.C. al Fine" }, { "dcCoda", "D.C. al Coda" }, { "ds", "D.S." }, { "dsFine", "D.S. al Fine" },
+        { "dsCoda", "D.S. al Coda" } };
+    const auto found = texts.find(mark);
+    return found == texts.end() ? "" : found->second;
+}
+
+bool markAtEnd(const std::string &mark) { return mark != "segno" && mark != "coda"; }
+
 } // namespace mscz

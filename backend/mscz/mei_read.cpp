@@ -620,6 +620,7 @@ struct Reader {
             else if (name == "dir") c.kind = Control::Dir;
             else if (name == "reh") c.kind = Control::Reh;
             else if (name == "tempo") c.kind = Control::Tempo;
+            else if (name == "repeatMark") c.kind = Control::Mark;
             else if (name == "slur" || name == "phrase") c.kind = Control::Slur;
             else if (name == "tie" || name == "fermata") {
             } else {
@@ -694,6 +695,22 @@ struct Reader {
                 const Event &ee = score->measures[end.measure].staves[end.staff].layers[end.layer].events[end.event];
                 c.endid = ee.id;
                 if (name == "phrase") w->add("phrase marks read as slurs");
+            } else if (c.kind == Control::Mark) {
+                // From reScoreable's @type, or from the function and text
+                const std::string func = attr(n, "func"), text = trim(textOf(n));
+                c.mark = attr(n, "type");
+                if (markText(c.mark).empty() && c.mark != "segno" && c.mark != "coda") {
+                    const std::string after = text.find("Coda") != std::string::npos ? "Coda" : text.find("Fine") != std::string::npos ? "Fine" : "";
+                    c.mark = func == "segno" ? "segno" : func == "coda" ? (text.empty() ? "coda" : "toCoda") : func == "fine" ? "fine"
+                        : func == "daCapo" ? "dc" + after : func == "daCapoAlFine" ? "dcFine" : func == "dalSegno" ? "ds" + after : "";
+                }
+                if (c.mark.empty()) {
+                    w->add("repeat mark " + func + " dropped");
+                    continue;
+                }
+                c.text = markText(c.mark);
+                c.pos = markAtEnd(c.mark) ? m.len : Frac(0);
+                c.startid.clear();
             } else if (c.kind == Control::Tempo) {
                 c.text = trim(textOf(n));
                 c.mm = n.attribute("mm").as_double(0);

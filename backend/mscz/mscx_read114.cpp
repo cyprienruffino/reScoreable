@@ -424,7 +424,7 @@ struct Upgrader {
                     m.items.push_back(it);
                     cur += it.len;
                 } else if (n == "Marker" || n == "Jump") {
-                    w->add("repeat marks (segno, coda, D.S., fine) dropped");
+                    // copied onto the measure, as in newer files
                 } else if (n == "HairPin" || n == "Ottava" || n == "Pedal" || n == "Trill" || n == "TextLine" || n == "Volta") {
                     w->add(n + " dropped");
                 } else if (n == "Breath" || n == "Symbol" || n == "Image" || n == "FretDiagram" || n == "TremoloBar" ||
@@ -854,6 +854,8 @@ struct Upgrader {
             if (m.src.child("irregular")) mo.append_child("irregular").text().set(1);
             if (m.src.child("startRepeat")) mo.append_child("startRepeat");
             if (m.src.child("endRepeat")) mo.append_child("endRepeat").text().set(m.src.child("endRepeat").text().as_int(2));
+            for (pugi::xml_node e : m.src.children())
+                if (std::string(e.name()) == "Marker" || std::string(e.name()) == "Jump") mo.append_copy(e);
             int last = 0;
             for (const Item &it : m.items) last = std::max(last, it.voice);
             for (int v = 0; v <= last; ++v) {

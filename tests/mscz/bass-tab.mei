@@ -65,7 +65,7 @@
                   <mSpace xml:id="ec1-tab" />
                 </layer>
               </staff>
-            </measure>
+            <repeatMark type="segno" func="segno" staff="1" place="above" tstamp="1"/><repeatMark type="dsCoda" func="dalSegno" staff="1" place="above" tstamp="5"><rend halign="right">D.S. al Coda</rend></repeatMark></measure>
             <measure n="5" xml:id="ed1">
               <staff n="1" xml:id="ee1">
                 <layer n="1" xml:id="ef1">
@@ -77,7 +77,7 @@
                   <mSpace xml:id="eg1-tab" />
                 </layer>
               </staff>
-            </measure>
+            <repeatMark type="coda" func="coda" staff="1" place="above" tstamp="1"/><repeatMark type="fine" func="fine" staff="1" place="above" tstamp="5"><rend halign="right">Fine</rend></repeatMark></measure>
             <measure n="6" xml:id="eh1">
               <staff n="1" xml:id="ei1">
                 <layer n="1" xml:id="ej1">

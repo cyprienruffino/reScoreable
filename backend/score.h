@@ -95,6 +95,11 @@ public:
     // measure repeat, %), or back to a measure rest. Chord symbols and other
     // text stay at their beats.
     std::string toggleMeasureRepeat(const std::string &eventId);
+    // Stage directions on the event's measure, each toggling: "segno",
+    // "coda" (at its start), "toCoda", "fine", "dc", "dcFine", "ds",
+    // "dsCoda" (at its end; one each)
+    std::string toggleStageMark(const std::string &eventId, const std::string &mark);
+    std::string stageMarksOf(pugi::xml_node measure) const;
     // The event's staff, in its measure: slashes, one a beat, under the
     // chord symbols (rhythm left to the player), or back to a measure rest
     std::string toggleSlashes(const std::string &eventId);
