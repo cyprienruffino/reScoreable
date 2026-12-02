@@ -247,6 +247,26 @@ std::string Score::playedMei() const
             note.remove_attribute(attribute);
         }
     }
+    // A measure repeat plays the measure before (itself perhaps a repeat,
+    // already replaced), in document order
+    for (const pugi::xpath_node &found : copy.select_nodes("//*[local-name()='mRpt']")) {
+        pugi::xml_node staff = ancestor(found.node(), "staff");
+        pugi::xml_node previous = ancestor(staff, "measure").previous_sibling("measure");
+        pugi::xml_node source = previous ? previous.find_child_by_attribute("staff", "n", staff.attribute("n").value()) : pugi::xml_node();
+        if (!source) {
+            continue;
+        }
+        while (pugi::xml_node child = staff.first_child()) {
+            staff.remove_child(child);
+        }
+        for (pugi::xml_node child : source.children("layer")) {
+            pugi::xml_node copied = staff.append_copy(child);
+            // Ids once each
+            for (const pugi::xpath_node &id : copied.select_nodes("descendant-or-self::*[@xml:id]")) {
+                id.node().remove_attribute("xml:id");
+            }
+        }
+    }
     std::ostringstream out;
     copy.save(out, "", pugi::format_raw, pugi::encoding_utf8);
     return out.str();

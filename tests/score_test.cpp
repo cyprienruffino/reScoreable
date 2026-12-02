@@ -515,6 +515,7 @@ int main()
         const std::string engraved = repeats.engravingMei();
         check(countText(engraved, "<mRpt ") == 2, "on the staff and its tablature", engraved);
         check(countText(engraved, "G7") == 1 && engraves(engraved), "keeping the chord, and engraving", engraved);
+        check(countText(repeats.playedMei(), "<mRpt") == 0, "played as the measure before");
         const std::string note = repeats.setNote(repeat, 4, 4, 0);
         check(repeats.describe(note).find(R"("kind":"note")") != std::string::npos, "a note written over it replaces it");
         repeats.undo();
