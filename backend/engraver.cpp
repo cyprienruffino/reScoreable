@@ -200,6 +200,7 @@ Engraver::Engraver(const std::string &resourcePath)
     for (vrv::Toolkit *toolkit : { m_toolkit.get(), m_spare.get(), m_window.get() }) {
         toolkit->SetResourcePath(resourcePath);
     }
+    m_resourcePath = resourcePath;
     applyOptions(m_width, m_height, m_scale);
 }
 
@@ -494,6 +495,17 @@ int Engraver::pageOf(const std::string &id)
 {
     // Elements added since the last full layout aren't in it: 0
     return m_toolkit->GetPageWithElement(id);
+}
+
+QByteArray Engraver::midi(const std::string &mei) const
+{
+    // A toolkit of its own: the layouts stay as they are
+    vrv::Toolkit toolkit(false);
+    toolkit.SetResourcePath(m_resourcePath);
+    if (!toolkit.LoadData(mei)) {
+        return {};
+    }
+    return QByteArray::fromBase64(QByteArray::fromStdString(toolkit.RenderToMIDI()));
 }
 
 bool Engraver::exportPdf(const QString &path, const PdfOverlay &overlay)

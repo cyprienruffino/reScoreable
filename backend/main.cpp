@@ -52,6 +52,7 @@ constexpr int MSG_SHARING = 105; // {on, url}: sharing over Wi-Fi
 constexpr int MSG_FOLDER = 106; // {path, parent, entries: [{name, path, folder}]}
 constexpr int MSG_STROKE = 107; // a pen stroke while inking: {eraser, points: [x, y, …]} in screen pixels
 constexpr int MSG_INK = 108;    // the page's ink: {strokes: [[x, y, …]], width} in page pixels
+constexpr int MSG_SAVED = 110;  // a file exported into a folder: {path}
 constexpr int MSG_GRID = 109;   // the chord grid: {measures: [{id, n, beats, chords: [{beat, text}], left, right, rehearsal}]}
 
 namespace {
@@ -144,6 +145,17 @@ public:
                 }
                 return mei;
             } });
+        // MusicXML, to download (uploads go through Verovio)
+        m_share.addConverter({ QStringLiteral("musicxml"), QStringLiteral("MusicXML"),
+            [](const std::string &mei, QString *error) {
+                std::string message;
+                const std::string xml = mscz::meiToMusicXml(mei, &message);
+                if (xml.empty()) {
+                    *error = QString::fromStdString(message);
+                }
+                return QByteArray::fromStdString(xml);
+            },
+            {} });
     }
 
     void handle(const QJsonObject &command)
@@ -311,6 +323,9 @@ public:
         } else if (action == "gridClear") {
             selected = m_score.setChordsIn(command.value("measure").toString().toStdString(), {});
             gridEdited = true;
+        } else if (action == "exportFile") {
+            exportFile(command.value("format").toString(), command.value("folder").toString());
+            return;
         } else if (action == "exportGrid") {
             exportGrid();
             return;
@@ -535,6 +550,52 @@ private:
         if (!m_engraver.loadMei(m_score.engravingMei())) {
             sendError(QStringLiteral("Verovio couldn't engrave the score"));
         }
+    }
+
+    // The score as a file in a folder of the tablet: MuseScore, MusicXML, MEI
+    // or MIDI.
+    // All its staves, whatever is shown; the folder is remembered.
+    void exportFile(const QString &format, QString folder)
+    {
+        if (folder.isEmpty() || !QFileInfo(folder).isDir()) {
+            folder = QDir::homePath();
+        }
+        m_settings["exportFolder"] = folder;
+        writeFile(settingsPath(), QJsonDocument(m_settings).toJson());
+        const std::string mei = m_score.mei();
+        QByteArray data;
+        QString message;
+        if (format == "mscz") {
+            std::string error, zip;
+            const std::string mscx = mscz::meiToMscx(mei, &error);
+            if (mscx.empty() || !mscz::writeMsczBytes(&zip, "score.mscx", mscx, &error)) {
+                message = QString::fromStdString(error);
+            }
+            data = QByteArray::fromStdString(zip);
+        } else if (format == "mei") {
+            data = QByteArray::fromStdString(mei);
+        } else if (format == "mid") {
+            data = m_engraver.midi(mei);
+        } else if (format == "musicxml") {
+            std::string warnings;
+            data = QByteArray::fromStdString(mscz::meiToMusicXml(mei, &warnings));
+            message = QString::fromStdString(warnings);
+        }
+        if (data.isEmpty()) {
+            sendError(QStringLiteral("Couldn't export as %1 %2").arg(format, message));
+            return;
+        }
+        // A name of its own, not over an earlier export
+        const QString title = QString::fromStdString(m_score.title()).replace('/', '-');
+        QString path = folder + "/" + title + "." + format;
+        for (int n = 2; QFile::exists(path); n++) {
+            path = folder + "/" + title + " (" + QString::number(n) + ")." + format;
+        }
+        if (!writeFile(path, data)) {
+            sendError(QStringLiteral("Couldn't write %1").arg(path));
+            return;
+        }
+        m_appload.send(MSG_SAVED, json({ { "path", path } }));
     }
 
     void sendGrid()
@@ -802,7 +863,8 @@ private:
             { "selected", QString::fromStdString(m_selected) }, { "selection", selection },
             { "canUndo", m_score.canUndo() }, { "canRedo", m_score.canRedo() },
             { "canPaste", m_score.hasClipboard() }, { "staves", shownStaves },
-            { "chordSymbolsShown", !m_score.chordSymbolsHidden() } }));
+            { "chordSymbolsShown", !m_score.chordSymbolsHidden() },
+            { "exportFolder", m_settings.value("exportFolder").toString(QDir::homePath()) } }));
         sendInk();
     }
 

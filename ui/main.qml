@@ -21,6 +21,7 @@ Rectangle {
     readonly property int msgStroke: 107
     readonly property int msgInk: 108
     readonly property int msgGrid: 109
+    readonly property int msgSaved: 110
 
     // AppLoad closes the app when its root item sends this
     signal close()
@@ -125,6 +126,9 @@ Rectangle {
             case root.msgInk:
                 editor.ink = message
                 break
+            case root.msgSaved:
+                toast.show("Saved:\n" + message.path)
+                break
             case root.msgGrid:
                 editor.grid = message.measures
                 break
@@ -161,7 +165,7 @@ Rectangle {
         onOpen: path => root.openScore(path)
         onQuit: root.close()
         onRemove: path => root.command("deleteScore", { path: path })
-        onBrowse: root.command("browse", { path: "" })
+        onBrowse: { browser.choosingFolder = false; root.command("browse", { path: "" }) }
         sharing: root.sharing
         shareUrl: root.shareUrl
         onShare: on => root.command("share", { on: on })
@@ -173,6 +177,10 @@ Rectangle {
         anchors.fill: parent
         z: 10
         onBrowse: path => root.command("browse", { path: path })
+        onChooseFolder: path => {
+            browser.choosingFolder = false
+            editor.exportFolder = path
+        }
         onChoose: path => {
             browser.visible = false
             root.status = "Opening…"
@@ -205,6 +213,11 @@ Rectangle {
             root.status = "Exporting…"
             root.exporting = true
             root.command("exportPdf")
+        }
+        onExportFile: (format, folder) => root.command("exportFile", { format: format, folder: folder })
+        onChooseExportFolder: {
+            browser.choosingFolder = true
+            root.command("browse", { path: editor.exportFolder || editor.state.exportFolder || "" })
         }
         onExportGrid: {
             root.exporting = true

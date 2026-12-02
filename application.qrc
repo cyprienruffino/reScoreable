@@ -7,6 +7,7 @@
         <file>ui/InfoPanel.qml</file>
         <file>ui/MorePanel.qml</file>
         <file>ui/ChordGrid.qml</file>
+        <file>ui/ExportPanel.qml</file>
         <file>ui/NativeInk.qml</file>
         <file>ui/ChordPanel.qml</file>
         <file>ui/LyricsPanel.qml</file>

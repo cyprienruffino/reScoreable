@@ -47,6 +47,10 @@ Rectangle {
     property bool gridShown: false
     property var grid: []
     signal exportGrid()
+    signal exportFile(string format, string folder)
+    signal chooseExportFolder()
+    // The folder exports go to; the backend's until another is chosen
+    property string exportFolder: ""
     onGridShownChanged: {
         if (gridShown) {
             command("grid", {})
@@ -300,9 +304,9 @@ Rectangle {
             PaletteButton { width: 56; height: 76; text: "›"; enabled: (editor.state.page || 1) < (editor.state.pages || 1); onClicked: editor.command("page", { page: editor.state.page + 1 }) }
             PaletteButton { width: 70; height: 76; icon: "undo"; enabled: !!editor.state.canUndo; onClicked: editor.command("undo", {}) }
             PaletteButton { width: 70; height: 76; icon: "redo"; enabled: !!editor.state.canRedo; onClicked: editor.command("redo", {}) }
-            Chip { width: 84; text: "Grid"; onClicked: editor.gridShown = true }
-            Chip { width: 90; text: "Read"; onClicked: editor.reading = true }
-            Chip { width: 84; text: "PDF"; onClicked: editor.exportPdf() }
+            Chip { width: 80; text: "Grid"; onClicked: editor.gridShown = true }
+            Chip { width: 84; text: "Read"; onClicked: editor.reading = true }
+            Chip { width: 118; text: "Export"; onClicked: exportPanel.visible = true }
         }
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 3; color: "black" }
     }
@@ -486,6 +490,18 @@ Rectangle {
         height: 280
         selection: editor.selection
         onLyric: (text, advance) => editor.command("lyric", { id: editor.state.selected, text: text, advance: advance })
+    }
+
+    ExportPanel {
+        id: exportPanel
+        z: 6
+        anchors { left: parent.left; right: parent.right; bottom: statusBar.top }
+        height: 600
+        folder: editor.exportFolder || editor.state.exportFolder || ""
+        onPdf: editor.exportPdf()
+        onGridPdf: editor.exportGrid()
+        onFile: format => editor.exportFile(format, folder)
+        onChangeFolder: editor.chooseExportFolder()
     }
 
     ChordPanel {

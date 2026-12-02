@@ -198,7 +198,26 @@ static void roundTrip(const std::string &root, const std::string &rel, const std
     std::string mscx2 = meiToMscx(mei2, &warnings);
     CHECK(mscx2 == mscx, "MEI -> mscx -> MEI -> mscx is not stable");
 
+    // MusicXML: well formed, every measure of every part, a <note> for each
+    // note and rest shown
+    std::string xmlWarnings;
+    const std::string xml = meiToMusicXml(mei, &xmlWarnings);
+    pugi::xml_document xmlDoc;
+    CHECK(!xml.empty() && xmlDoc.load_string(xml.c_str()), "MusicXML is missing or not well-formed: " + xmlWarnings);
+    size_t notes = 0;
+    for (const Measure &m : a.measures)
+        for (const StaffMeasure &sm : m.staves)
+            for (const Layer &l : sm.layers)
+                for (const Event &e : l.events)
+                    if (e.visible && (e.kind == Event::Rest || e.kind == Event::MRest)) notes++;
+                    else if (e.visible && e.kind == Event::Chord) notes += std::max<size_t>(1, e.notes.size());
+    const size_t xmlNotes = xmlDoc.select_nodes("//note").size();
+    CHECK(xmlNotes == notes, "MusicXML has " + std::to_string(xmlNotes) + " notes and rests, the score " + std::to_string(notes));
+    for (const pugi::xpath_node &part : xmlDoc.select_nodes("//part"))
+        CHECK(part.node().select_nodes("measure").size() == a.measures.size(), "a MusicXML part misses measures");
+
     if (!outDir.empty()) {
+        writeFile(outDir + "/" + rel.substr(rel.find_last_of('/') + 1, rel.find_last_of('.') - rel.find_last_of('/') - 1) + ".musicxml", xml);
         std::string base = rel.substr(rel.find_last_of('/') + 1);
         base = base.substr(0, base.find_last_of('.'));
         std::string e;

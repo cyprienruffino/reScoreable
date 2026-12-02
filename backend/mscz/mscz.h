@@ -23,6 +23,9 @@ std::string meiToMscx(const std::string &mei, std::string *error, const Options 
 // MuseScore .mscx text (MuseScore 3 or 4) -> MEI 5.
 std::string mscxToMei(const std::string &mscx, std::string *error);
 
+// MEI 5 -> MusicXML 4.0 (partwise), for other apps.
+std::string meiToMusicXml(const std::string &mei, std::string *error);
+
 // Writes a .mscz archive holding `mscx` as <basename of path>.mscx, plus the
 // META-INF/container.xml that MuseScore 3 needs.
 bool writeMscz(const std::string &path, const std::string &mscx, std::string *error);
@@ -35,7 +38,7 @@ bool writeMsczBytes(std::string *zip, const std::string &mscxName, const std::st
 bool readMsczBytes(const std::string &zip, std::string *mscx, std::string *error);
 
 // Convenience: whole files, the direction chosen by extensions.
-// .mei -> .mscz/.mscx, .mscz/.mscx -> .mei.
+// .mei -> .mscz/.mscx/.musicxml, .mscz/.mscx -> .mei.
 bool convertFile(const std::string &in, const std::string &out, std::string *error, const Options &options = {});
 
 } // namespace mscz

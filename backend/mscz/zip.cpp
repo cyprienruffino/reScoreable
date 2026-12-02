@@ -351,6 +351,16 @@ bool convertFile(const std::string &in, const std::string &out, std::string *err
     std::string data, err;
     if (!readFile(in, &data, error)) return false;
     bool inMei = endsWith(in, ".mei") || endsWith(in, ".xml");
+    if (inMei && endsWith(out, ".musicxml")) {
+        const std::string xml = meiToMusicXml(data, &err);
+        if (error) *error = err;
+        std::string e2;
+        if (xml.empty() || !writeFile(out, xml, &e2)) {
+            if (error && !e2.empty()) *error = e2;
+            return false;
+        }
+        return true;
+    }
     if (inMei) {
         std::string mscx = meiToMscx(data, &err, options);
         if (error) *error = err;

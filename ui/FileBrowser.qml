@@ -1,5 +1,6 @@
 // Browses the tablet's files for scores to open: MEI, MuseScore and
-// MusicXML files. Opening one imports it into the score list.
+// MusicXML files. Opening one imports it into the score list. Or, choosing
+// a folder, browses folders only, to save in one.
 import QtQuick
 
 Rectangle {
@@ -10,12 +11,15 @@ Rectangle {
     property string path: ""
     property string parentPath: ""
     property var entries: []
+    property bool choosingFolder: false
+    readonly property var shown: choosingFolder ? entries.filter(entry => entry.folder) : entries
     property int page: 0
     readonly property int perPage: 12
-    readonly property int pages: Math.max(1, Math.ceil(entries.length / perPage))
+    readonly property int pages: Math.max(1, Math.ceil(shown.length / perPage))
 
     signal browse(string path)
     signal choose(string path)
+    signal chooseFolder(string path)
 
     function show(folder) {
         path = folder.path
@@ -33,7 +37,7 @@ Rectangle {
         Item {
             width: parent.width
             height: 80
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "Open a score"; font.pixelSize: 48; font.bold: true }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: browser.choosingFolder ? "Export to a folder" : "Open a score"; font.pixelSize: 48; font.bold: true }
             Chip { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: "Cancel"; onClicked: browser.visible = false }
         }
         Text {
@@ -47,12 +51,13 @@ Rectangle {
             spacing: 12
             Chip { text: "‹ Up"; enabled: browser.parentPath !== ""; onClicked: browser.browse(browser.parentPath) }
             Chip { text: "Home"; onClicked: browser.browse("") }
+            Chip { visible: browser.choosingFolder; text: "Save here"; onClicked: { browser.visible = false; browser.chooseFolder(browser.path) } }
         }
 
         Column {
             width: parent.width
             Repeater {
-                model: browser.entries.slice(browser.page * browser.perPage, (browser.page + 1) * browser.perPage)
+                model: browser.shown.slice(browser.page * browser.perPage, (browser.page + 1) * browser.perPage)
                 delegate: Rectangle {
                     width: parent.width
                     height: 80
@@ -74,8 +79,8 @@ Rectangle {
                 }
             }
             Text {
-                visible: browser.entries.length === 0
-                text: "No folders or scores here"
+                visible: browser.shown.length === 0
+                text: browser.choosingFolder ? "No folders here" : "No folders or scores here"
                 font.pixelSize: 30
             }
         }
@@ -89,7 +94,8 @@ Rectangle {
         Text {
             width: parent.width
             wrapMode: Text.WordWrap
-            text: "MEI, MuseScore (.mscz, .mscx) and MusicXML (.musicxml, .xml, .mxl) files. Opening one adds a copy to your scores."
+            text: browser.choosingFolder ? "Open the folder to export to, then Save here."
+                : "MEI, MuseScore (.mscz, .mscx) and MusicXML (.musicxml, .xml, .mxl) files. Opening one adds a copy to your scores."
             font.pixelSize: 24
             color: "#555555"
         }

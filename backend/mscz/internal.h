@@ -16,6 +16,7 @@ bool readMscx(const std::string &mscx, Score *score, Warnings *warnings, std::st
 // MuseScore 1.x (no <Score>) -> a document in the layout of newer files
 bool upgradeMscx114(const pugi::xml_node &root, pugi::xml_document *out, Warnings *warnings, std::string *error);
 std::string writeMscx(const Score &score, const Options &options, Warnings *warnings);
+std::string writeMusicXml(const Score &score, Warnings *warnings);
 
 // Ids of every event and note, in score order: id -> location.
 struct Loc {

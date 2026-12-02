@@ -4,8 +4,8 @@ A music score reader and editor for the reMarkable Paper Pro and Paper Pro Move,
 [AppLoad](https://github.com/asivery/rm-appload) app. Write notes with the
 pen, read and edit MuseScore files, export PDFs.
 
-Reads and writes MuseScore (`.mscz`) and MEI; also opens MusicXML
-(`.musicxml`, `.xml`, `.mxl`).
+Reads and writes MuseScore (`.mscz`), MusicXML and MEI; exports PDF and
+MIDI.
 
 ![Ode to Joy, on the tablet](docs/tablet.png)
 
@@ -40,11 +40,12 @@ Reads and writes MuseScore (`.mscz`) and MEI; also opens MusicXML
 - **Files**: scores are [MEI](https://music-encoding.org) files, saved after
   every edit in `~/.local/share/score/scores`. **Open…** imports MEI,
   MusicXML and MuseScore files (`.mscz`, `.mscx`, MuseScore 1 to 4) from the
-  tablet. **PDF** exports the score on A4 into My files. **Share over Wi-Fi**
-  (in the score list) serves a page on the local network, at
-  `http://<the tablet's address>:8080`, for downloading
-  scores as MEI or MuseScore `.mscz`, and adding MEI, MusicXML or MuseScore
-  files.
+  tablet. **Export** writes the score as a PDF on A4 into My files (the
+  staves shown, or the chord grid), or as a MuseScore, MusicXML, MEI or MIDI
+  file into a folder of the tablet. **Share over Wi-Fi** (in the score list)
+  serves a page on the local network, at `http://<the tablet's address>:8080`,
+  for downloading scores as MEI, MuseScore or MusicXML, and adding MEI,
+  MusicXML or MuseScore files.
 
 Engraving is [Verovio](https://www.verovio.org)'s, drawn with the tablet's
 own Qt; the MuseScore converter is `backend/mscz` (see its README for what

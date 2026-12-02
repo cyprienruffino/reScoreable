@@ -100,6 +100,8 @@ public:
     // its staves and elements are.
     using PdfOverlay = std::function<void(QPainter &, const std::vector<PageStaff> &, const std::vector<PageElement> &)>;
     bool exportPdf(const QString &path, const PdfOverlay &overlay = {});
+    // A score as a MIDI file, or empty
+    QByteArray midi(const std::string &mei) const;
 
 private:
     std::string pageSvg(vrv::Toolkit &toolkit, int page);
@@ -120,6 +122,7 @@ private:
     bool m_workerRunning = false;
     std::string m_pendingMei;                 // a layout to do after the running one
     bool m_hasPending = false;
+    std::string m_resourcePath;
     int m_width = 954;
     int m_height = 1500;
     int m_scale = 100;
