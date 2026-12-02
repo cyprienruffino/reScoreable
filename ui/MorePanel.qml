@@ -15,6 +15,7 @@ Rectangle {
     property int scale: 100
     property var staves: [] // [{n, name, shown}]
     property bool chordSymbolsShown: true
+    property bool multiRests: false
     signal command(string action, var args)
     signal chordSymbol()
     signal lyrics()
@@ -129,6 +130,12 @@ Rectangle {
                 text: "Chord symbols"
                 checked: panel.chordSymbolsShown
                 onClicked: panel.command("showChords", { shown: !panel.chordSymbolsShown })
+            }
+            // Rests of several measures counted, as in printed parts
+            Chip {
+                text: "Rests joined"
+                checked: panel.multiRests
+                onClicked: panel.command("multiRests", { on: !panel.multiRests })
             }
         }
         Text { text: "Clef of this staff"; font.pixelSize: 26 }

@@ -40,7 +40,8 @@ MIDI.
   beat by beat. They're the score's own chords. Exports to PDF.
 - **Parts**: show only some staves, with or without the chord symbols (in
   ⋯): to read and edit the bass line alone, say, and export it as its own
-  PDF. The score keeps everything; it's only hidden.
+  PDF. The score keeps everything; it's only hidden. **Rests joined** shows
+  measures of rest in a row as one multi-measure rest, as in printed parts.
 - **Pages**: swipe left or right, or tap the page's edges. **Read** shows the
   page on the whole screen; tap its right or left part to turn pages.
 - Unlimited undo and redo; tap the title to change it and the composer.

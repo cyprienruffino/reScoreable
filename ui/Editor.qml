@@ -519,6 +519,7 @@ Rectangle {
         scale: editor.state.scale || 100
         staves: editor.state.staves || []
         chordSymbolsShown: editor.state.chordSymbolsShown !== false
+        multiRests: !!editor.state.multiRests
         onCommand: (action, args) => editor.command(action, Object.assign({ id: editor.state.selected }, args || {}))
         onChordSymbol: { visible = false; chords.open(editor.selection.chord || "") }
         onLyrics: { visible = false; lyricsPanel.open() }

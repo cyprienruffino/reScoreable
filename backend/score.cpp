@@ -696,6 +696,7 @@ std::string Score::engravingMei() const
     addPageHeader(copy);
     addTablature(copy);
     hideParts(copy);
+    joinRests(copy);
     std::ostringstream out;
     copy.save(out, "", pugi::format_raw, pugi::encoding_utf8);
     return out.str();
@@ -843,6 +844,7 @@ std::string Score::excerpt(const std::string &firstMeasure, const std::string &e
         }
     }
     hideParts(copy);
+    joinRests(copy);
     removeOrphans(copy);
     std::ostringstream out;
     copy.save(out, "", pugi::format_raw, pugi::encoding_utf8);
@@ -1140,6 +1142,72 @@ std::string Score::placeChord(pugi::xml_node measure, double beat, const std::st
 // them alone. Chord symbols, tempos and rehearsal marks of a hidden staff go
 // to the top staff shown, at the same beat, unless chord symbols are hidden,
 // or the staves shown have their own.
+// Measures of rest on every staff shown, in a row, with nothing written on
+// them, as one measure with a rest counting them; it keeps the first one's
+// ids, so taps on it reach the first measure
+void Score::joinRests(pugi::xml_node root) const
+{
+    if (!m_multiRests) {
+        return;
+    }
+    auto resting = [](pugi::xml_node measure) {
+        if (measure.attribute("left") || std::string_view(measure.attribute("metcon").value()) == "false") {
+            return false;
+        }
+        bool rest = false;
+        for (pugi::xml_node child : measure.children()) {
+            if (std::strcmp(child.name(), "staff") != 0) {
+                return false; // a chord symbol, a dynamic…
+            }
+            for (pugi::xml_node layer : child.children("layer")) {
+                for (pugi::xml_node event : layer.children()) {
+                    const std::string_view name = event.name();
+                    if (name != "mRest" && name != "mSpace") {
+                        return false;
+                    }
+                    rest = rest || name == "mRest";
+                }
+            }
+        }
+        return rest;
+    };
+    for (const pugi::xpath_node &found : root.select_nodes("//*[local-name()='section']")) {
+        pugi::xml_node measure = found.node().child("measure");
+        while (measure) {
+            std::vector<pugi::xml_node> run;
+            pugi::xml_node next = measure;
+            // Consecutive measures, none ending on a barline but the last
+            while (next && std::strcmp(next.name(), "measure") == 0 && resting(next)) {
+                run.push_back(next);
+                const bool barline = bool(next.attribute("right"));
+                next = next.next_sibling();
+                if (barline) {
+                    break;
+                }
+            }
+            if (run.size() >= 2) {
+                for (const pugi::xpath_node &rest : run.front().select_nodes(".//*[local-name()='mRest']")) {
+                    rest.node().set_name("multiRest");
+                    rest.node().append_attribute("num") = int(run.size());
+                }
+                if (pugi::xml_attribute right = run.back().attribute("right")) {
+                    run.front().append_attribute("right") = right.value();
+                }
+                for (size_t i = 1; i < run.size(); i++) {
+                    run[i].parent().remove_child(run[i]);
+                }
+            }
+            if (run.empty()) {
+                measure = measure.next_sibling("measure");
+            } else if (next && std::strcmp(next.name(), "measure") == 0) {
+                measure = next;
+            } else {
+                measure = next ? next.next_sibling("measure") : pugi::xml_node(); // past a change of key or meter
+            }
+        }
+    }
+}
+
 void Score::hideParts(pugi::xml_node root) const
 {
     if (m_hiddenStaves.empty() && !m_chordSymbolsHidden) {

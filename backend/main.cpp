@@ -349,6 +349,14 @@ public:
             }
             sendInk();
             return;
+        } else if (action == "multiRests") {
+            m_score.setMultiRests(command.value("on").toBool());
+            saveView();
+            reengrave();
+            if (const int page = m_engraver.pageOf(m_selected); page > 0) {
+                m_page = page;
+            }
+            edited = false;
         } else if (action == "showStaff" || action == "showChords") {
             // What's shown: not an edit of the score, but kept for it
             std::set<int> hidden = m_score.hiddenStaves();
@@ -774,6 +782,7 @@ private:
             hidden.insert(n.toInt());
         }
         m_score.setHidden(hidden, view.value("chordSymbolsHidden").toBool());
+        m_score.setMultiRests(view.value("multiRests").toBool());
     }
 
     void saveView()
@@ -783,10 +792,11 @@ private:
         for (int n : m_score.hiddenStaves()) {
             hidden.append(n);
         }
-        if (hidden.isEmpty() && !m_score.chordSymbolsHidden()) {
+        if (hidden.isEmpty() && !m_score.chordSymbolsHidden() && !m_score.multiRests()) {
             views.remove(m_path);
         } else {
-            views[m_path] = QJsonObject { { "hiddenStaves", hidden }, { "chordSymbolsHidden", m_score.chordSymbolsHidden() } };
+            views[m_path] = QJsonObject { { "hiddenStaves", hidden }, { "chordSymbolsHidden", m_score.chordSymbolsHidden() },
+                { "multiRests", m_score.multiRests() } };
         }
         m_settings["views"] = views;
         writeFile(settingsPath(), QJsonDocument(m_settings).toJson());
@@ -895,7 +905,7 @@ private:
             { "selected", QString::fromStdString(m_selected) }, { "selection", selection },
             { "canUndo", m_score.canUndo() }, { "canRedo", m_score.canRedo() },
             { "canPaste", m_score.hasClipboard() }, { "copied", m_score.clipboardMeasures() }, { "staves", shownStaves },
-            { "chordSymbolsShown", !m_score.chordSymbolsHidden() },
+            { "chordSymbolsShown", !m_score.chordSymbolsHidden() }, { "multiRests", m_score.multiRests() },
             { "exportFolder", m_settings.value("exportFolder").toString(QDir::homePath()) } }));
         sendInk();
     }

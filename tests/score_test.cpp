@@ -448,6 +448,23 @@ int main()
         check(countText(bass.mei(), "<note ") == undoBefore, "in one undo step");
         check(!bass.removeTablature(first).empty() && countText(bass.engravingMei(), "<tabGrp ") == 0, "the tablature can be removed");
     }
+    // Multi-measure rests: shown joined, the score unchanged
+    {
+        Score rests;
+        rests.create({});
+        const std::vector<std::string> measures = rests.measureIds();
+        std::string id = rests.firstEvent();
+        rests.setNote(id, 4, 1, 0); // a whole note in the first measure
+        rests.setBarline(measures[5], "dbl");
+        rests.setMultiRests(true);
+        const std::string engraved = rests.engravingMei();
+        // 2 to 6 (up to the double barline), then 7 to the end
+        check(countText(engraved, "<multiRest ") == 2 && countText(engraved, R"(num="5")") == 1, "rests joined up to a barline", engraved);
+        check(engraves(engraved), "and engraved");
+        check(countText(rests.mei(), "<multiRest") == 0, "only on the page");
+        const std::string excerpt = rests.excerpt(measures[1], measures[6]);
+        check(countText(excerpt, R"(num="5")") == 1, "in excerpts too", excerpt);
+    }
     // Measure repeats (%): the staff's measure is the previous one again
     {
         Score repeats;

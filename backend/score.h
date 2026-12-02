@@ -140,6 +140,9 @@ public:
     void setHidden(const std::set<int> &staves, bool chordSymbols);
     const std::set<int> &hiddenStaves() const { return m_hiddenStaves; }
     bool chordSymbolsHidden() const { return m_chordSymbolsHidden; }
+    // Measures of rest in a row shown as one multi-measure rest
+    void setMultiRests(bool on) { m_multiRests = on; }
+    bool multiRests() const { return m_multiRests; }
     // The staves, top to bottom: their numbers and names (their labels, or
     // their clefs)
     std::vector<std::pair<int, std::string>> staffList() const;
@@ -184,6 +187,7 @@ private:
     int measureLength(pugi::xml_node measure) const;
     void meterOf(pugi::xml_node measure, int *count, int *unit) const;
     void hideParts(pugi::xml_node root) const;
+    void joinRests(pugi::xml_node root) const;
     double beatOf(pugi::xml_node measure, pugi::xml_node control) const;
     void addTablature(pugi::xml_node root) const;
     static void clearTablature(pugi::xml_node root);
@@ -226,4 +230,5 @@ private:
     int m_clipboardCount = 0;
     std::set<int> m_hiddenStaves;
     bool m_chordSymbolsHidden = false;
+    bool m_multiRests = false;
 };
