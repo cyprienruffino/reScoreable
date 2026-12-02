@@ -12,9 +12,10 @@ class GlyphNet {
 public:
     GlyphNet();
     ~GlyphNet();
-    bool load(const std::string &path);
+    // A network of the chord glyphs' classes, or of another number of them
+    bool load(const std::string &path, int classes = int(handwriting::classes().size()));
     bool loaded() const { return m_net != nullptr; }
-    // Log-probabilities of each class of handwriting::classes()
+    // Log-probabilities of each class (of handwriting::classes() for chords)
     std::vector<float> classify(const std::vector<handwriting::Stroke> &strokes);
 
 private:

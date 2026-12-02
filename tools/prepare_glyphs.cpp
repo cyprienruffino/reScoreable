@@ -5,8 +5,9 @@
 // Download EMNIST (https://www.nist.gov/itl/products-and-services/emnist-dataset,
 // the "gzip" archive), and gunzip its four emnist-byclass files into a
 // directory, then:
-//     build-pc/prepare_glyphs <emnist directory> <output prefix> [glyphs per class]
-// writes <output prefix>-train.bin and -test.bin.
+//     build-pc/prepare_glyphs [--digits] <emnist directory> <output prefix> [glyphs per class]
+// writes <output prefix>-train.bin and -test.bin. With --digits, only the
+// digits 0 to 9, for the tablature's frets.
 #include "handwriting/glyphs.h"
 
 #include <cmath>
@@ -17,6 +18,8 @@
 #include <tuple>
 
 namespace {
+
+bool digitsOnly = false;
 
 std::vector<unsigned char> readFile(const std::string &path)
 {
@@ -64,7 +67,7 @@ void loadEmnist(const std::string &dir, const std::string &part, size_t perClass
     const uint32_t count = bigEndian(names, 4);
     std::map<int, size_t> taken;
     for (uint32_t i = 0; i < count; i++) {
-        const int label = classOf(emnistName(names[8 + i]));
+        const int label = digitsOnly ? (names[8 + i] < 10 ? int(names[8 + i]) : -1) : classOf(emnistName(names[8 + i]));
         if (label < 0 || taken[label] >= perClass) {
             continue;
         }
@@ -207,8 +210,13 @@ void save(const std::string &path, const std::vector<glyphs::Image> &images, con
 
 int main(int argc, char *argv[]) try
 {
+    if (argc > 1 && std::string(argv[1]) == "--digits") {
+        digitsOnly = true;
+        argv++;
+        argc--;
+    }
     if (argc < 3 || argc > 4) {
-        std::cerr << "Usage: " << argv[0] << " <emnist directory> <output prefix> [glyphs per class]" << std::endl;
+        std::cerr << "Usage: " << argv[0] << " [--digits] <emnist directory> <output prefix> [glyphs per class]" << std::endl;
         return 1;
     }
     std::vector<glyphs::Image> trainImages, testImages;
@@ -216,8 +224,10 @@ int main(int argc, char *argv[]) try
     const size_t perClass = argc > 3 ? std::stoul(argv[3]) : 8000;
     loadEmnist(argv[1], "train", perClass, &trainImages, &trainLabels);
     loadEmnist(argv[1], "test", 500, &testImages, &testLabels);
-    generate(perClass, 1, &trainImages, &trainLabels);
-    generate(500, 2, &testImages, &testLabels);
+    if (!digitsOnly) {
+        generate(perClass, 1, &trainImages, &trainLabels);
+        generate(500, 2, &testImages, &testLabels);
+    }
     save(std::string(argv[2]) + "-train.bin", trainImages, trainLabels);
     save(std::string(argv[2]) + "-test.bin", testImages, testLabels);
     std::cout << trainImages.size() << " training and " << testImages.size() << " test glyphs" << std::endl;

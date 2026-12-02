@@ -7,8 +7,14 @@ pen strokes; the network is the one backend/handwriting/glyphs.h runs:
     build-pc/prepare_glyphs <emnist directory> /tmp/glyphs
     tools/train_glyphs.py /tmp/glyphs data/glyphs.dat [epochs]
 
+The frets' digit recognizer, data/digits.dat, the same way:
+
+    build-pc/prepare_glyphs --digits <emnist directory> /tmp/digits
+    GLYPHS=digits tools/train_glyphs.py /tmp/digits data/digits.dat
+
 Needs PyTorch and NumPy; it uses every core.
 """
+import os
 import struct
 import sys
 import time
@@ -23,6 +29,9 @@ CLASSES = ["A", "B", "C", "D", "E", "F", "G", "M",
            "1", "2", "3", "4", "5", "6", "7", "9",
            "#", "+", "/", "-",
            "^", "%"]
+# GLYPHS=digits: the tablature's frets (prepare_glyphs --digits)
+if os.environ.get("GLYPHS") == "digits":
+    CLASSES = [str(d) for d in range(10)]
 
 
 def load(path):

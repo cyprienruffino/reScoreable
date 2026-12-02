@@ -452,4 +452,33 @@ std::vector<std::string> ChordReader::read(const std::vector<Stroke> &strokes, f
     return chords;
 }
 
+int readFret(const std::vector<Stroke> &strokes, const std::function<std::vector<float>(const std::vector<Stroke> &)> &digits, int highest)
+{
+    const std::vector<std::vector<Stroke>> glyphs = glyphsOf(strokes);
+    if (glyphs.empty() || glyphs.size() > 2) {
+        return -1;
+    }
+    std::vector<std::vector<float>> scores;
+    for (const std::vector<Stroke> &glyph : glyphs) {
+        scores.push_back(digits(glyph));
+        if (scores.back().size() < 10) {
+            return -1;
+        }
+    }
+    // The likeliest number of that many digits up to the highest fret
+    int best = -1;
+    float bestScore = -1e30f;
+    for (int fret = 0; fret <= highest; fret++) {
+        if ((fret >= 10) != (glyphs.size() == 2)) {
+            continue;
+        }
+        const float score = glyphs.size() == 2 ? scores[0][fret / 10] + scores[1][fret % 10] : scores[0][fret];
+        if (score > bestScore) {
+            bestScore = score;
+            best = fret;
+        }
+    }
+    return best;
+}
+
 } // namespace handwriting

@@ -10,10 +10,10 @@ struct GlyphNet::Network {
 GlyphNet::GlyphNet() = default;
 GlyphNet::~GlyphNet() = default;
 
-bool GlyphNet::load(const std::string &path)
+bool GlyphNet::load(const std::string &path, int classes)
 {
     auto network = std::make_unique<Network>();
-    if (!network->net.load(path) || network->net.classes() != int(handwriting::classes().size())) {
+    if (!network->net.load(path) || network->net.classes() != classes) {
         std::cerr << "Couldn't load " << path << std::endl;
         return false;
     }
@@ -25,7 +25,7 @@ std::vector<float> GlyphNet::classify(const std::vector<handwriting::Stroke> &st
 {
     const glyphs::Image image = glyphs::render(strokes);
     if (!m_net || image.empty()) {
-        return std::vector<float>(handwriting::classes().size(), -10.0f);
+        return std::vector<float>(m_net ? size_t(m_net->net.classes()) : handwriting::classes().size(), -10.0f);
     }
     return m_net->net.classify(image);
 }

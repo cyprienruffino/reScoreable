@@ -137,6 +137,35 @@ int main()
         check(reader.read(strokes, W, H), { "Bbmaj7" }, "a flat and maj7");
     }
     check(reader.read({}, W, H), {}, "an empty box");
+    // Frets: digits, read as the likeliest fret there is
+    {
+        auto digits = [](const std::vector<Stroke> &glyph) {
+            const std::vector<float> all = classify(glyph);
+            std::vector<float> out;
+            for (int d = 0; d < 10; d++) {
+                // The chord glyphs have no 0 or 8: those are unlikely here
+                const auto at = std::find(classes().begin(), classes().end(), std::to_string(d));
+                out.push_back(at != classes().end() ? all[at - classes().begin()] : std::log(0.001f));
+            }
+            return out;
+        };
+        auto fret = [&](const std::vector<std::map<std::string, float>> &glyphs) {
+            seen.clear();
+            std::vector<Stroke> strokes;
+            write(&strokes, 20, 80, glyphs);
+            return readFret(strokes, digits, 24);
+        };
+        auto expect = [](int got, int expected, const char *what) {
+            if (got != expected) {
+                std::printf("FAIL: %s: got %d\n", what, got);
+                failures++;
+            }
+        };
+        expect(fret(sure("7")), 7, "a fret");
+        expect(fret(sure("12")), 12, "two digits");
+        expect(fret({ { { "5", 0.6f }, { "2", 0.3f } }, { { "3", 0.9f } } }), 23, "no fret 53: the likeliest up to 24");
+        expect(fret(sure("123")), -1, "three digits are no fret");
+    }
     std::printf("%s\n", failures ? "FAILED" : "all passed");
     return failures ? 1 : 0;
 }

@@ -92,7 +92,7 @@ install(FILES manifest.json icon.png LICENSE ${CMAKE_BINARY_DIR}/resources.rcc D
 install(DIRECTORY ${VEROVIO}/data/ DESTINATION backend/verovio)
 install(DIRECTORY samples DESTINATION backend)
 # The handwritten glyphs' network, trained by tools/train_glyphs.py
-install(FILES data/glyphs.dat DESTINATION backend OPTIONAL)
+install(FILES data/glyphs.dat data/digits.dat DESTINATION backend OPTIONAL)
 
 # Tests, on the PC
 if(NOT RM_TABLET)

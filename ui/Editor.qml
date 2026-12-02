@@ -37,8 +37,17 @@ Rectangle {
         if (inking) {
             selecting = false
         }
-        command("inking", { on: inking || gridShown })
+        updateInking()
     }
+    // The backend sends the pen's strokes for the ink tool, the grid and the
+    // fret pad
+    function updateInking() {
+        command("inking", { on: inking || gridShown || fretPad.visible })
+    }
+    function fretStroke(message) {
+        fretPad.penStroke(message)
+    }
+    readonly property bool fretPadOpen: fretPad.visible
     // The page's ink: {strokes: [[x, y, …]], width}, in page pixels
     property var ink: ({ strokes: [], width: 1.5 })
     onInkChanged: inkLayer.requestPaint()
@@ -56,7 +65,7 @@ Rectangle {
             command("grid", {})
         }
         // The grid reads the pen's strokes too
-        command("inking", { on: inking || gridShown })
+        updateInking()
     }
     function gridStroke(message) {
         gridView.penStroke(message)
@@ -551,8 +560,10 @@ Rectangle {
         id: fretPad
         z: 6
         anchors { left: parent.left; right: parent.right; bottom: statusBar.top }
-        height: 520
+        height: 760
+        onVisibleChanged: editor.updateInking()
         onFret: (id, course, fret, adding) => editor.command("fret", { id: id, course: course, fret: fret, adding: adding, dur: editor.duration, dots: editor.dots })
+        onWritten: (id, course, strokes, adding) => editor.command("fretWrite", { id: id, course: course, strokes: strokes, adding: adding, dur: editor.duration, dots: editor.dots })
     }
 
     ChordPanel {

@@ -25,6 +25,11 @@ MIDI.
   barlines; the staff's clef, the key, and transposing the whole score.
 - **Any clef**: treble, bass, piano (grand staff), treble 8vb, bass 8vb,
   alto, tenor.
+- **Tablature** for 4-string bass and 6-string guitar, under a staff (**Bass
+  + tab** or **Guitar + tab** for a new score, or ⋯ → Tablature). It shows the
+  staff's notes on strings and frets, chosen near the previous note. Touch a
+  string with the pen to set its fret: tap it, or write it by hand. Saved,
+  and exported to MuseScore and MusicXML, with its frets.
 - **Chord grid** (Grid, at the top): the score's chord symbols, four measures
   a row, with repeats and rehearsal marks. **Write chords in the boxes** with
   the pen: `C|G` for two in a measure, `C/G` (or C over a line over G) for a
@@ -153,6 +158,14 @@ retrain it (PyTorch, a few minutes a pass), gunzip EMNIST's four
 ```sh
 build-pc/prepare_glyphs <emnist directory> /tmp/glyphs
 tools/train_glyphs.py /tmp/glyphs data/glyphs.dat
+```
+
+Tablature frets are read by another network of the same kind, on EMNIST's
+digits only, `data/digits.dat`:
+
+```sh
+build-pc/prepare_glyphs --digits <emnist directory> /tmp/digits
+GLYPHS=digits tools/train_glyphs.py /tmp/digits data/digits.dat
 ```
 
 `build-pc/read_chords data/glyphs.dat <width> <height> < strokes` reads

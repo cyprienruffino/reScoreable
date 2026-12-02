@@ -406,6 +406,27 @@ public:
         } else if (action == "fret") {
             selected = m_score.writeFret(id, command.value("course").toInt(), command.value("fret").toInt(), duration, dots,
                 command.value("adding").toBool());
+        } else if (action == "fretWrite") {
+            // A fret written by hand in the fret pad
+            std::vector<handwriting::Stroke> strokes;
+            for (const QJsonValue &value : command.value("strokes").toArray()) {
+                handwriting::Stroke stroke;
+                const QJsonArray points = value.toArray();
+                for (int i = 0; i + 1 < points.size(); i += 2) {
+                    stroke.push_back({ float(points[i].toDouble()), float(points[i + 1].toDouble()) });
+                }
+                strokes.push_back(stroke);
+            }
+            if (!m_digits.loaded() && !m_digits.load("backend/digits.dat", 10)) {
+                sendError(QStringLiteral("Handwriting recognition is missing (backend/digits.dat)"));
+                return;
+            }
+            const int fret = handwriting::readFret(strokes, [this](const std::vector<handwriting::Stroke> &glyph) { return m_digits.classify(glyph); }, 24);
+            if (fret < 0) {
+                sendError(QStringLiteral("Couldn't read a fret there"));
+                return;
+            }
+            selected = m_score.writeFret(id, command.value("course").toInt(), fret, duration, dots, command.value("adding").toBool());
         } else if (action == "addTablature") {
             selected = m_score.addTablatureTo(id, command.value("tuning").toString().toStdString());
         } else if (action == "removeTablature") {
@@ -964,6 +985,7 @@ private:
     PenTool m_pen;
     Ink m_ink;
     GlyphNet m_glyphs; // loaded the first time it reads handwriting
+    GlyphNet m_digits; // the frets', the same
     std::vector<PageStaff> m_pageStaves; // the current page's, to place ink on
     std::vector<PageElement> m_pageElements;
     rmpen::StrokeReader m_strokes;      // the pen's strokes, for ink

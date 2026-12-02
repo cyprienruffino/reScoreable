@@ -117,7 +117,9 @@ Rectangle {
                 }
                 break
             case root.msgStroke:
-                if (editor.gridShown) {
+                if (editor.fretPadOpen) {
+                    editor.fretStroke(message)
+                } else if (editor.gridShown) {
                     editor.gridStroke(message)
                 } else {
                     editor.inkStroke(message)

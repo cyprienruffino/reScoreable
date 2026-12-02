@@ -46,6 +46,10 @@ private:
     Classifier m_classify;
 };
 
+// A fret number written by hand, from 0 to highest, or -1: digits, each
+// classified (log-probabilities of 0 to 9), read as the likeliest number
+int readFret(const std::vector<Stroke> &strokes, const std::function<std::vector<float>(const std::vector<Stroke> &)> &digits, int highest);
+
 // Splits strokes into glyphs, left to right
 std::vector<std::vector<Stroke>> glyphsOf(const std::vector<Stroke> &strokes);
 
