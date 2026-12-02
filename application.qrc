@@ -10,6 +10,7 @@
         <file>ui/ExportPanel.qml</file>
         <file>ui/NativeInk.qml</file>
         <file>ui/ChordPanel.qml</file>
+        <file>ui/FretPad.qml</file>
         <file>ui/LyricsPanel.qml</file>
         <file>ui/TextPanel.qml</file>
         <file>ui/FileBrowser.qml</file>

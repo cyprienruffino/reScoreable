@@ -441,11 +441,19 @@ void Engraver::readLayout(const std::string &svg, QSvgRenderer &renderer, double
                                 const double x1 = points[0], y1 = points[1], x2 = points[2], y2 = points[3];
                                 const QPointF a = transform.map(QPointF(x1, y1));
                                 const QPointF b = transform.map(QPointF(x2, y2));
-                                entry.left = (a.x() - box.x()) * sx;
-                                entry.right = (b.x() - box.x()) * sx;
-                                entry.lines.push_back((a.y() - box.y()) * sy);
+                                // Tablature lines come in pieces, broken around the frets
+                                const double y = (a.y() - box.y()) * sy;
+                                const double left = (std::min(a.x(), b.x()) - box.x()) * sx;
+                                const double right = (std::max(a.x(), b.x()) - box.x()) * sx;
+                                const bool known = std::any_of(entry.lines.begin(), entry.lines.end(), [&](double line) { return std::abs(line - y) < 0.5; });
+                                entry.left = entry.lines.empty() ? left : std::min(entry.left, left);
+                                entry.right = entry.lines.empty() ? right : std::max(entry.right, right);
+                                if (!known) {
+                                    entry.lines.push_back(y);
+                                }
                             }
                         }
+                        std::sort(entry.lines.begin(), entry.lines.end());
                         if (!entry.lines.empty()) {
                             staves->push_back(entry);
                         }

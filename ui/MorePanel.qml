@@ -138,6 +138,26 @@ Rectangle {
                 }
             }
         }
+        Text { text: "Tablature under this staff"; font.pixelSize: 26 }
+        Flow {
+            width: parent.width
+            spacing: 8
+            Repeater {
+                model: [["bass4", "Bass, 4 strings"], ["guitar6", "Guitar, 6 strings"]]
+                delegate: Chip {
+                    text: modelData[1]
+                    enabled: panel.hasEvent
+                    checked: panel.selection.tablature === modelData[0]
+                    onClicked: panel.command("addTablature", { tuning: modelData[0] })
+                }
+            }
+            Chip {
+                text: "None"
+                enabled: panel.hasEvent
+                checked: panel.hasEvent && !panel.selection.tablature
+                onClicked: panel.command("removeTablature", {})
+            }
+        }
 
         Text { text: "Key: " + (panel.fifths === 0 ? "no sharps or flats" : Math.abs(panel.fifths) + (panel.fifths > 0 ? " ♯" : " ♭")); font.pixelSize: 26 }
         Row {

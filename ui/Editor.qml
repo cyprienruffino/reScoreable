@@ -142,7 +142,7 @@ Rectangle {
         let best = null
         let bestDistance = Infinity
         for (const staff of layout.staves || []) {
-            if (x < staff.left - 10 || x > staff.right + 10 || staff.lines.length < 5) {
+            if (x < staff.left - 10 || x > staff.right + 10 || staff.lines.length < 5 || staff.id.endsWith("-tab")) {
                 continue
             }
             const top = staff.lines[0]
@@ -162,6 +162,43 @@ Rectangle {
             return null
         }
         return { staff: best, steps: Math.round((y - best.lines[0]) / (gap / 2)) }
+    }
+
+    // The tablature string a point is on: its staff and course (1 the top one)
+    function tabAt(x, y) {
+        for (const staff of layout.staves || []) {
+            if (!staff.id.endsWith("-tab") || x < staff.left - 10 || x > staff.right + 10 || staff.lines.length < 2) {
+                continue
+            }
+            const gap = (staff.lines[staff.lines.length - 1] - staff.lines[0]) / (staff.lines.length - 1)
+            const course = Math.round((y - staff.lines[0]) / gap) + 1
+            if (course >= 1 && course <= staff.lines.length && Math.abs(y - staff.lines[course - 1]) < gap * 0.6) {
+                return { staff: staff, course: course }
+            }
+        }
+        return null
+    }
+
+    // Writes a fret on a string of the tablature: on the note there, or the
+    // staff's event at that point
+    function fretAt(target, x) {
+        const names = target.staff.lines.length === 4 ? ["G", "D", "A", "E"] : ["E", "B", "G", "D", "A", "E"]
+        const name = names[target.course - 1] || ("" + target.course)
+        const line = target.staff.lines[target.course - 1]
+        for (const element of layout.elements || []) {
+            if (element.staff === target.staff.id && element.kind === "note"
+                    && x >= element.x - 15 && x <= element.x + element.w + 15
+                    && line >= element.y - 5 && line <= element.y + element.h + 5) {
+                fretPad.open(element.id, target.course, name, -1, false)
+                return
+            }
+        }
+        const source = (layout.staves || []).find(s => s.id === target.staff.id.slice(0, -4))
+        const event = source ? eventNear(source, x, 1) : null
+        if (event) {
+            // A note elsewhere on the strings moves here, unless making chords
+            fretPad.open(event.id, target.course, name, -1, chordMode && (event.kind === "note" || event.kind === "chord"))
+        }
     }
 
     // The note, chord or rest of a staff nearest to x, in a voice
@@ -193,6 +230,12 @@ Rectangle {
         }
         if (selecting) {
             selectAt(x, y)
+            return
+        }
+        const tab = tabAt(x, y)
+        if (tab) {
+            selectedNotWritten = false
+            fretAt(tab, x)
             return
         }
         const target = staffAt(x, y)
@@ -502,6 +545,14 @@ Rectangle {
         onGridPdf: editor.exportGrid()
         onFile: format => editor.exportFile(format, folder)
         onChangeFolder: editor.chooseExportFolder()
+    }
+
+    FretPad {
+        id: fretPad
+        z: 6
+        anchors { left: parent.left; right: parent.right; bottom: statusBar.top }
+        height: 520
+        onFret: (id, course, fret, adding) => editor.command("fret", { id: id, course: course, fret: fret, adding: adding, dur: editor.duration, dots: editor.dots })
     }
 
     ChordPanel {

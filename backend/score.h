@@ -118,6 +118,9 @@ public:
     std::string removeTablature(const std::string &eventId);
     // Puts a note (or its tablature note) on a string (from the top, 1) and fret
     std::string setFret(const std::string &noteId, int course, int fret);
+    // A fret written on an event: a rest becomes a note of that rhythm, a
+    // note moves there (or, adding, makes a chord), a chord gets one more
+    std::string writeFret(const std::string &eventId, int course, int fret, int duration, int dots, bool adding);
     static std::string sourceId(const std::string &id); // a tablature element -> its staff's
     bool hasTablature() const;
 

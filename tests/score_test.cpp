@@ -418,6 +418,17 @@ int main()
         check(countText(reloaded.mei(false), "<tabGrp ") == 0, "and can be left out (for MIDI)");
         bass.undo();
         check(bass.describe(first).find(R"("pname":"e","oct":1)") != std::string::npos, "setting a fret undoes", bass.describe(first));
+        // Frets written on the tablature: a rest becomes a note, a note a chord
+        const std::string fifth = bass.nextEvent(bass.nextEvent(bass.nextEvent(bass.nextEvent(first, 1), 1), 1), 1);
+        const std::string made = bass.writeFret(fifth + "-tab", 1, 5, 2, 0, false);
+        check(bass.describe(made).find(R"("pname":"c","oct":3)") != std::string::npos, "fret 5 on the G string over a rest is a C3 half note", bass.describe(made));
+        check(bass.describe(made).find(R"("dur":2)") != std::string::npos, "of the rhythm chosen", bass.describe(made));
+        const size_t undoBefore = countText(bass.mei(), "<note ");
+        const std::string added = bass.writeFret(made, 2, 7, 4, 0, true);
+        check(!added.empty() && added != made && countText(bass.engravingMei(), "<chord ") == 1, "adding a fret makes a chord", bass.engravingMei());
+        check(countText(bass.engravingMei(), R"(tab.course="2" tab.fret="7")") >= 1, "with the fret where written", bass.engravingMei());
+        bass.undo();
+        check(countText(bass.mei(), "<note ") == undoBefore, "in one undo step");
         check(!bass.removeTablature(first).empty() && countText(bass.engravingMei(), "<tabGrp ") == 0, "the tablature can be removed");
     }
     std::printf("%s\n", failures ? "FAILED" : "all passed");

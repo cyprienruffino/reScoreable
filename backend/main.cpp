@@ -383,7 +383,7 @@ public:
             m_page = command.value("page").toInt(1);
             edited = false;
         } else if (action == "select") {
-            m_selected = id;
+            m_selected = Score::sourceId(id); // a tablature note: its staff's note
             edited = false;
         } else if (action == "move") {
             selected = m_score.nextEvent(id, command.value("direction").toInt(1));
@@ -403,6 +403,13 @@ public:
                 target = m_score.voiceEvent(id, voice);
             }
             selected = m_score.setNote(target, steps, duration, dots);
+        } else if (action == "fret") {
+            selected = m_score.writeFret(id, command.value("course").toInt(), command.value("fret").toInt(), duration, dots,
+                command.value("adding").toBool());
+        } else if (action == "addTablature") {
+            selected = m_score.addTablatureTo(id, command.value("tuning").toString().toStdString());
+        } else if (action == "removeTablature") {
+            selected = m_score.removeTablature(id);
         } else if (action == "chordNote") {
             selected = m_score.addToChord(id, steps);
         } else if (action == "duration") {

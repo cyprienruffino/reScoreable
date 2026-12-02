@@ -1538,6 +1538,31 @@ std::string Score::setFret(const std::string &noteId, int course, int fret)
     return note.attribute("xml:id").value();
 }
 
+std::string Score::writeFret(const std::string &eventId, int course, int fret, int duration, int dots, bool adding)
+{
+    pugi::xml_node event = byId(sourceId(eventId));
+    if (!event || !ancestor(event, "staff")) {
+        return "";
+    }
+    const std::string name = event.name();
+    std::string note;
+    if (name == "note" && !adding) {
+        return setFret(event.attribute("xml:id").value(), course, fret);
+    } else if (name == "note" || name == "chord") {
+        note = addToChord(event.attribute("xml:id").value(), -40); // a pitch it hasn't, set next
+    } else {
+        note = setNote(event.attribute("xml:id").value(), 0, duration, dots);
+    }
+    const size_t steps = m_undo.size();
+    if (note.empty() || setFret(note, course, fret).empty()) {
+        return note;
+    }
+    if (m_undo.size() > steps) {
+        m_undo.pop_back(); // one step with making the note
+    }
+    return note;
+}
+
 // Spells a MIDI pitch as the key would: sharps in sharp keys, flats in flat ones
 void Score::setMidi(pugi::xml_node note, int midi)
 {
@@ -2643,6 +2668,20 @@ std::string Score::describe(const std::string &id) const
     }
     if (staff) {
         out << R"(,"staff":)" << staff.attribute("n").as_int() << R"(,"clef":")" << clefOf(staff) << '"';
+        // Its tablature's tuning, if it has one
+        const int n = staff.attribute("n").as_int();
+        pugi::xml_node tab = m_document.find_node([&](pugi::xml_node def) { return std::strcmp(def.name(), "staffDef") == 0 && tabSource(def) == n; });
+        std::string tuning = tab ? "other" : "";
+        for (const auto &[name, strings] : tunings()) {
+            std::string names;
+            for (const std::string &string : strings) {
+                names += (names.empty() ? "" : " ") + string;
+            }
+            if (tab && names == tab.attribute("tab.strings").value()) {
+                tuning = name;
+            }
+        }
+        out << R"(,"tablature":")" << tuning << '"';
     }
     if (measure) {
         out << R"(,"measure":")" << measure.attribute("xml:id").value() << R"(","measureN":)" << measure.attribute("n").as_int();
