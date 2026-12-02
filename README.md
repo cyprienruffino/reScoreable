@@ -34,7 +34,8 @@ MIDI.
 - **Tablature** for 4-string bass and 6-string guitar, under a staff (**Bass
   + tab** or **Guitar + tab** for a new score, or ⋯ → Tablature). It shows the
   staff's notes on strings and frets, chosen near the previous note. Touch a
-  string with the pen to set its fret: tap it, or write it by hand. Saved,
+  string with the pen to set its fret: tap it for the fret pad, or write the
+  number right on the string, over its beat. Saved,
   and exported to MuseScore and MusicXML, with its frets.
 - **Chord grid** (Grid, at the top): the score's chord symbols, four measures
   a row, with repeats and rehearsal marks. **Write chords in the boxes** with

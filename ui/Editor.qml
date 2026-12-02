@@ -42,7 +42,7 @@ Rectangle {
     // The backend sends the pen's strokes for the ink tool, the grid and the
     // fret pad
     function updateInking() {
-        command("inking", { on: inking || gridShown || fretPad.visible })
+        command("inking", { on: inking || gridShown || fretPad.visible || tabWriting })
     }
     function fretStroke(message) {
         fretPad.penStroke(message)
@@ -86,6 +86,16 @@ Rectangle {
     // passes over
     function inkStroke(stroke) {
         if (!inking) {
+            // Maybe a fret written on the tablature
+            const points = []
+            for (let i = 0; i + 1 < stroke.points.length; i += 2) {
+                const point = pageArea.mapFromGlobal(stroke.points[i], stroke.points[i + 1])
+                points.push(point.x, point.y)
+            }
+            const area = tabAreas.findIndex(a => points[0] >= a.left - 10 && points[0] <= a.right + 10 && points[1] >= a.top && points[1] <= a.bottom)
+            if (tabStroke(points, stroke.eraser) && tabInk.itemAt(area)) {
+                tabInk.itemAt(area).addScreenStroke(stroke.points, false)
+            }
             return
         }
         if (stroke.eraser) {
@@ -195,6 +205,14 @@ Rectangle {
     // Writes a fret on a string of the tablature: on the note there, or the
     // staff's event at that point
     function fretAt(target, x) {
+        const fret = fretTarget(target, x)
+        if (fret) {
+            fretPad.open(fret.id, fret.course, fret.name, -1, fret.adding)
+        }
+    }
+
+    // What a fret on a string at x goes on: {id, course, name, adding}
+    function fretTarget(target, x) {
         const names = target.staff.lines.length === 4 ? ["G", "D", "A", "E"] : ["E", "B", "G", "D", "A", "E"]
         const name = names[target.course - 1] || ("" + target.course)
         const line = target.staff.lines[target.course - 1]
@@ -202,16 +220,111 @@ Rectangle {
             if (element.staff === target.staff.id && element.kind === "note"
                     && x >= element.x - 15 && x <= element.x + element.w + 15
                     && line >= element.y - 5 && line <= element.y + element.h + 5) {
-                fretPad.open(element.id, target.course, name, -1, false)
-                return
+                return { id: element.id, course: target.course, name: name, adding: false }
             }
         }
         const source = (layout.staves || []).find(s => s.id === target.staff.id.slice(0, -4))
         const event = source ? eventNear(source, x, 1) : null
-        if (event) {
-            // A note elsewhere on the strings moves here, unless making chords
-            fretPad.open(event.id, target.course, name, -1, chordMode && (event.kind === "note" || event.kind === "chord"))
+        // A note elsewhere on the strings moves here, unless making chords
+        return event ? { id: event.id, course: target.course, name: name, adding: chordMode && (event.kind === "note" || event.kind === "chord") } : null
+    }
+
+    // Writing frets straight on the tablature: the pen writes with
+    // xochitl's ink over each tablature staff of the page (one area a
+    // system); a tap there opens the fret pad, a number written is read
+    // after a pause, on the string and beat it's written on
+    readonly property var tabAreas: {
+        const areas = []
+        for (const staff of layout.staves || []) {
+            if (!staff.id.endsWith("-tab") || staff.lines.length < 2) {
+                continue
+            }
+            const gap = (staff.lines[staff.lines.length - 1] - staff.lines[0]) / (staff.lines.length - 1)
+            const top = staff.lines[0] - gap * 0.7, bottom = staff.lines[staff.lines.length - 1] + gap * 0.7
+            const area = areas.find(a => Math.abs(a.top - top) < 1)
+            if (area) {
+                area.left = Math.min(area.left, staff.left)
+                area.right = Math.max(area.right, staff.right)
+            } else {
+                areas.push({ left: staff.left, right: staff.right, top: top, bottom: bottom })
+            }
         }
+        return areas
+    }
+    readonly property bool tabWriting: tabAreas.length > 0 && !reading && !gridShown && !inking && !selecting && !fretPad.visible
+    onTabWritingChanged: updateInking()
+    property var tabPending: [] // strokes being written, in page pixels
+    onLayoutChanged: {
+        for (let i = 0; i < tabInk.count; i++) {
+            if (tabInk.itemAt(i)) {
+                tabInk.itemAt(i).strokes = []
+            }
+        }
+    }
+
+    // A stroke on the page, in its pixels
+    function tabStroke(points, eraser) {
+        if (!tabWriting || eraser || points.length < 2) {
+            return false
+        }
+        const area = tabAreas.findIndex(a => points[0] >= a.left - 10 && points[0] <= a.right + 10 && points[1] >= a.top && points[1] <= a.bottom)
+        if (area < 0) {
+            return false
+        }
+        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+        for (let i = 0; i + 1 < points.length; i += 2) {
+            left = Math.min(left, points[i]); right = Math.max(right, points[i])
+            top = Math.min(top, points[i + 1]); bottom = Math.max(bottom, points[i + 1])
+        }
+        if (right - left < 8 && bottom - top < 8) {
+            tabReadTimer.stop()
+            tabPending = []
+            const target = tabAt(points[0], points[1])
+            if (target) {
+                selectedNotWritten = false
+                fretAt(target, points[0])
+            }
+            return false
+        }
+        tabPending = tabPending.concat([points])
+        tabReadTimer.restart()
+        return true
+    }
+
+    function readTab() {
+        const strokes = tabPending
+        tabPending = []
+        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+        for (const points of strokes) {
+            for (let i = 0; i + 1 < points.length; i += 2) {
+                left = Math.min(left, points[i]); right = Math.max(right, points[i])
+                top = Math.min(top, points[i + 1]); bottom = Math.max(bottom, points[i + 1])
+            }
+        }
+        // The string nearest the number's middle, in the measure under it
+        const x = (left + right) / 2, y = (top + bottom) / 2
+        const staff = (layout.staves || []).find(s => s.id.endsWith("-tab") && x >= s.left && x <= s.right
+            && y >= s.lines[0] - 40 && y <= s.lines[s.lines.length - 1] + 40)
+        if (!staff) {
+            return
+        }
+        let course = 1
+        for (let i = 1; i < staff.lines.length; i++) {
+            if (Math.abs(y - staff.lines[i]) < Math.abs(y - staff.lines[course - 1])) {
+                course = i + 1
+            }
+        }
+        const fret = fretTarget({ staff: staff, course: course }, x)
+        if (fret) {
+            selectedNotWritten = false
+            command("fretWrite", { id: fret.id, course: fret.course, strokes: strokes, adding: fret.adding, dur: duration, dots: dots })
+        }
+    }
+
+    Timer {
+        id: tabReadTimer
+        interval: 900
+        onTriggered: editor.readTab()
     }
 
     // The note, chord or rest of a staff nearest to x, in a voice
@@ -433,6 +546,34 @@ Rectangle {
                 strokes = []
                 for (const points of drawn) {
                     editor.command("ink", { points: points, eraser: false })
+                }
+            }
+        }
+
+        // The pen's ink over the tablature, for writing frets
+        Repeater {
+            id: tabInk
+            model: editor.tabWriting ? editor.tabAreas : []
+            delegate: NativeInk {
+                required property var modelData
+                x: modelData.left - 10
+                y: modelData.top
+                width: modelData.right - modelData.left + 20
+                height: modelData.bottom - modelData.top
+                lineWidth: 2.5
+                nativeLineThickness: 1.5
+                onStrokesEdited: {
+                    // On a PC: the mouse draws
+                    if (!isNative && strokes.length > 0) {
+                        const last = strokes[strokes.length - 1]
+                        const points = []
+                        for (let i = 0; i + 1 < last.length; i += 2) {
+                            points.push(last[i] + x, last[i + 1] + y)
+                        }
+                        if (!editor.tabStroke(points, false)) {
+                            strokes = strokes.slice(0, -1)
+                        }
+                    }
                 }
             }
         }
