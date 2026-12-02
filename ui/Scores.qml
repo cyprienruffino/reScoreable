@@ -18,6 +18,9 @@ Rectangle {
     readonly property int listPages: Math.max(1, Math.ceil(files.length / perPage))
     onFilesChanged: listPage = Math.min(listPage, listPages - 1)
     signal share(bool on)
+    property var setlists: []
+    signal saveSetlists(var list)
+    signal play(var list)
     property bool sharing: false
     property string shareUrl: ""
 
@@ -153,7 +156,21 @@ Rectangle {
             }
         }
 
-        Chip { text: "New score…"; onClicked: newScore.visible = true }
+        Row {
+            spacing: 16
+            Chip { text: "New score…"; onClicked: newScore.visible = true }
+            Chip { text: "Setlists…"; onClicked: setlistPanel.visible = true }
+        }
+    }
+
+    Setlists {
+        id: setlistPanel
+        anchors.fill: parent
+        z: 5
+        files: scores.files
+        setlists: scores.setlists
+        onSave: list => scores.saveSetlists(list)
+        onPlay: list => { setlistPanel.visible = false; scores.play(list) }
     }
 
     // The new score's settings, over the list

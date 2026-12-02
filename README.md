@@ -44,6 +44,9 @@ MIDI.
   measures of rest in a row as one multi-measure rest, as in printed parts.
 - **Pages**: swipe left or right, or tap the page's edges. **Read** shows the
   page on the whole screen; tap its right or left part to turn pages.
+- **Setlists** (in the score list): scores in the order of a gig. **Play**
+  reads them one after the other: turning past a score's last page opens the
+  next one, and back past its first page, the previous one's last.
 - Unlimited undo and redo; tap the title to change it and the composer.
 - **Files**: scores are [MEI](https://music-encoding.org) files, saved after
   every edit in `~/.local/share/score/scores`. **Open…** imports MEI,

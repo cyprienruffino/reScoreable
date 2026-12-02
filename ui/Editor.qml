@@ -233,7 +233,20 @@ Rectangle {
     }
 
     function readingTap(x) {
-        command("page", { page: (state.page || 1) + (x < pageArea.width / 3 ? -1 : 1) })
+        turn(x < pageArea.width / 3 ? -1 : 1)
+    }
+
+    // A page on or back; in a setlist, past the score's last or first page
+    // to the next or previous score
+    property string setlistText: "" // "2/5", while playing a setlist
+    signal readPast(int direction)
+    function turn(direction) {
+        const page = (state.page || 1) + direction
+        if (reading && setlistText && (page < 1 || page > (state.pages || 1))) {
+            readPast(direction)
+        } else {
+            command("page", { page: page })
+        }
     }
 
     function penTap(x, y) {
@@ -461,7 +474,7 @@ Rectangle {
             onActiveChanged: {
                 if (!active) {
                     if (Math.abs(dx) > 120 && Math.abs(dx) > 2 * Math.abs(dy)) {
-                        editor.command("page", { page: (editor.state.page || 1) + (dx < 0 ? 1 : -1) })
+                        editor.turn(dx < 0 ? 1 : -1)
                     }
                 }
                 dx = 0
@@ -483,6 +496,15 @@ Rectangle {
             elide: Text.ElideRight
             font.pixelSize: 26
         }
+    }
+
+    // Where in the setlist
+    Text {
+        anchors { left: parent.left; top: parent.top; margins: 12 }
+        visible: editor.reading && !!editor.setlistText
+        text: editor.setlistText
+        font.pixelSize: 24
+        color: "#555"
     }
 
     // Back to editing

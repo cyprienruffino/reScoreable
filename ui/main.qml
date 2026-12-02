@@ -37,6 +37,10 @@ Rectangle {
     property bool exporting: false // a PDF, until it's in My files
     property bool sharing: false
     property string shareUrl: ""
+    property var setlists: []
+    // The setlist playing, and where in it
+    property var setlist: null
+    property int setlistIndex: 0
 
     function unloading() {
         backend.terminate()
@@ -81,6 +85,16 @@ Rectangle {
         command("open", { path: path })
     }
 
+    function playSetlist(list, index, last) {
+        setlist = list
+        setlistIndex = index
+        editor.setlistText = (index + 1) + "/" + list.paths.length
+        status = "Opening…"
+        editing = true
+        editor.reading = true
+        command("open", { path: list.paths[index], last: last })
+    }
+
     function newScore(options) {
         status = "Creating…"
         editing = true
@@ -104,6 +118,7 @@ Rectangle {
                 break
             case root.msgFiles:
                 root.files = message.files
+                root.setlists = message.setlists || []
                 break
             case root.msgExported:
                 root.status = "Adding the PDF to My files…"
@@ -172,6 +187,9 @@ Rectangle {
         shareUrl: root.shareUrl
         onShare: on => root.command("share", { on: on })
         onCreate: options => root.newScore(options)
+        setlists: root.setlists
+        onSaveSetlists: list => root.command("setlists", { setlists: list })
+        onPlay: list => root.playSetlist(list, 0, false)
     }
 
     FileBrowser {
@@ -209,7 +227,15 @@ Rectangle {
         onCommand: (action, args) => root.command(action, args)
         onClose: {
             root.editing = false
+            root.setlist = null
+            editor.setlistText = ""
             root.command("files")
+        }
+        onReadPast: direction => {
+            const index = root.setlistIndex + direction
+            if (root.setlist && index >= 0 && index < root.setlist.paths.length) {
+                root.playSetlist(root.setlist, index, direction < 0)
+            }
         }
         onExportPdf: {
             root.status = "Exporting…"

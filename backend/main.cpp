@@ -258,6 +258,16 @@ public:
             m_page = 1;
             edited = false;
             reengrave();
+            // Going back through a setlist: on its last page
+            if (command.value("last").toBool()) {
+                m_page = std::max(1, m_engraver.pageCount());
+            }
+        } else if (action == "setlists") {
+            // The setlists, from the score list: [{name, paths}]
+            m_settings["setlists"] = command.value("setlists").toArray();
+            writeFile(settingsPath(), QJsonDocument(m_settings).toJson());
+            sendFiles();
+            return;
         } else if (action == "new") {
             NewScoreOptions options;
             options.title = command.value("title").toString("Untitled").toStdString();
@@ -925,7 +935,7 @@ private:
             files.append(QJsonObject { { "path", entry.absoluteFilePath() }, { "title", entry.completeBaseName() },
                 { "sample", true } });
         }
-        m_appload.send(MSG_FILES, json({ { "files", files } }));
+        m_appload.send(MSG_FILES, json({ { "files", files }, { "setlists", m_settings.value("setlists").toArray() } }));
     }
 
     // A folder of the tablet: its folders and the files that can be imported
