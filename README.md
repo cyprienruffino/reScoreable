@@ -1,9 +1,11 @@
 # reScoreable
 
 A music score reader and editor for the reMarkable Paper Pro and Paper Pro Move, as an
-[AppLoad](https://github.com/asivery/rm-appload) app. 
-Reads and writes .mscz and .mei. 
-Write notes with the pen, read and edit MuseScore files, export PDFs.
+[AppLoad](https://github.com/asivery/rm-appload) app. Write notes with the
+pen, read and edit MuseScore files, export PDFs.
+
+Reads and writes MuseScore (`.mscz`) and MEI; also opens MusicXML
+(`.musicxml`, `.xml`, `.mxl`).
 
 ![Ode to Joy, on the tablet](docs/tablet.png)
 
