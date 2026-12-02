@@ -217,7 +217,7 @@ public:
             }
             pugi::xml_node part = add(list, "score-part");
             part.append_attribute("id") = partId(sd.n).c_str();
-            add(part, "part-name", sd.label.empty() ? "Staff " + std::to_string(sd.n) : sd.label);
+            add(part, "part-name", sd.label.empty() ? (sd.strings.empty() ? "Staff " + std::to_string(sd.n) : "Tab") : sd.label);
             if (!sd.labelAbbr.empty()) {
                 add(part, "part-abbreviation", sd.labelAbbr);
             }
@@ -243,6 +243,8 @@ private:
     void writePart(pugi::xml_node part, const StaffDef &sd, int staffIndex)
     {
         part.append_attribute("id") = partId(sd.n).c_str();
+        m_tab = !sd.strings.empty();
+        (void)staffIndex;
         Meter meter = m_score.meter;
         int number = 1;
         for (size_t mi = 0; mi < m_score.measures.size(); mi++) {
@@ -276,11 +278,26 @@ private:
                 add(attributesNode(), "divisions", m_divisions);
                 add(add(attributesNode(), "key"), "fifths", m.key ? *m.key : m_score.key);
                 writeTime(attributesNode(), meter);
-                if (sd.lines != 5) {
-                    add(add(attributesNode(), "staff-details"), "staff-lines", sd.lines);
-                }
                 const auto clef = m.clefs.find(sd.n);
                 writeClef(attributesNode(), clef != m.clefs.end() ? clef->second : sd.clef);
+                if (m_tab) {
+                    // Its strings: MusicXML's line 1 is the bottom one
+                    pugi::xml_node details = add(attributesNode(), "staff-details");
+                    add(details, "staff-lines", int(sd.strings.size()));
+                    for (size_t i = 0; i < sd.strings.size(); i++) {
+                        const int midi = nameMidi(sd.strings[sd.strings.size() - 1 - i]);
+                        static const char *steps[12] = { "C", "C", "D", "D", "E", "F", "F", "G", "G", "A", "A", "B" };
+                        pugi::xml_node tuning = add(details, "staff-tuning");
+                        tuning.append_attribute("line") = int(i + 1);
+                        add(tuning, "tuning-step", steps[midi % 12]);
+                        if (midi % 12 == 1 || midi % 12 == 3 || midi % 12 == 6 || midi % 12 == 8 || midi % 12 == 10) {
+                            add(tuning, "tuning-alter", 1);
+                        }
+                        add(tuning, "tuning-octave", midi / 12 - 1);
+                    }
+                } else if (sd.lines != 5) {
+                    add(add(attributesNode(), "staff-details"), "staff-lines", sd.lines);
+                }
             } else {
                 if (m.key) {
                     add(add(attributesNode(), "key"), "fifths", *m.key);
@@ -293,8 +310,9 @@ private:
                     writeClef(attributesNode(), clef->second);
                 }
             }
-            if (staffIndex < int(m.staves.size())) {
-                writeMeasure(measure, m, m.staves[staffIndex], sd.n);
+            const auto staff = std::find_if(m.staves.begin(), m.staves.end(), [&](const StaffMeasure &s) { return s.n == sd.n; });
+            if (staff != m.staves.end()) {
+                writeMeasure(measure, m, *staff, sd.n);
             } else {
                 pugi::xml_node note = add(measure, "note");
                 add(note, "rest").append_attribute("measure") = "yes";
@@ -515,6 +533,11 @@ private:
                 }
                 return notations;
             };
+            if (n && m_tab && n->string > 0 && n->fret >= 0) {
+                pugi::xml_node technical = add(notationsNode(), "technical");
+                add(technical, "string", n->string);
+                add(technical, "fret", n->fret);
+            }
             if (n && !n->tieTo.empty()) {
                 add(notationsNode(), "tied").append_attribute("type") = "start";
             }
@@ -573,6 +596,7 @@ private:
     Warnings *m_w;
     int64_t m_divisions;
     std::map<int, std::vector<int>> m_groupEnds;
+    bool m_tab = false; // writing a tablature part
     std::map<std::string, int> m_slurEnds; // across measures: an event's id -> slur number
 };
 

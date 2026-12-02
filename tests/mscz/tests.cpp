@@ -262,6 +262,35 @@ static void apiTests()
     checkMeasures(name, mscx);
 }
 
+// Tablature: strings and frets survive MuseScore and MusicXML, and a
+// MuseScore tablature of its own reads as a staff with its tablature
+static void tablatureTests(const std::string &root)
+{
+    std::string name = "tablature";
+    std::printf("tablature\n");
+    const std::string mei = readFile(root + "/tests/mscz/bass-tab.mei");
+    std::string warnings;
+    const std::string mscx = meiToMscx(mei, &warnings);
+    CHECK(mscx.find(R"(<StaffType group="tablature">)") != std::string::npos, "a MuseScore tablature staff");
+    CHECK(mscx.find("<string>28</string>") != std::string::npos, "with the bass's strings");
+    CHECK(mscx.find("<fret>10</fret>") != std::string::npos, "and the frets");
+    const std::string back = mscxToMei(mscx, &warnings);
+    CHECK(back.find(R"(type="tab-of-1")") != std::string::npos && back.find(R"(tab.strings="g2 d2 a1 e1")") != std::string::npos, "reads back linked to its staff: " + back);
+    CHECK(back.find(R"(tab.course="2" tab.fret="10")") != std::string::npos, "the staff's notes keep their frets");
+    const std::string xml = meiToMusicXml(mei, &warnings);
+    CHECK(xml.find("<sign>TAB</sign>") != std::string::npos && xml.find("<staff-tuning line=\"1\">") != std::string::npos, "a MusicXML tablature part");
+    CHECK(xml.find("<string>2</string>") != std::string::npos && xml.find("<fret>10</fret>") != std::string::npos, "with strings and frets");
+    // Without the staff above: the tablature's notes become one
+    std::string alone = mscx;
+    const size_t part = alone.find("<Part id=\"1\">");
+    alone.erase(part, alone.find("</Part>", part) + 7 - part);
+    const size_t staff = alone.find("<Staff id=\"1\">", alone.find("</Part>"));
+    alone.erase(staff, alone.find("<Staff id=\"2\">", staff) - staff);
+    const std::string aloneMei = mscxToMei(alone, &warnings);
+    if (aloneMei.empty()) std::printf("  %s\n", warnings.c_str());
+    CHECK(aloneMei.find(R"(clef.shape="F")") != std::string::npos && aloneMei.find(R"(type="tab-of-1")") != std::string::npos, "a lone tablature becomes a bass staff with it: " + aloneMei);
+}
+
 // MuseScore's own files: whatever they hold, the MEI reads back
 static void museScoreFiles(const std::string &root)
 {
@@ -337,9 +366,10 @@ int main(int argc, char **argv)
     apiTests();
     for (const char *f : {"samples/Ode to Joy.mei", "tests/scores/piano-100.mei", "tests/scores/melody-64.mei", "tests/mscz/ties-slurs.mei",
                           "tests/mscz/tuplets-lyrics.mei", "tests/mscz/harmony-dynamics.mei", "tests/mscz/instruments-voices.mei",
-                          "tests/mscz/lead-sheet-114.mei"})
+                          "tests/mscz/lead-sheet-114.mei", "tests/mscz/bass-tab.mei"})
         roundTrip(root, f, outDir);
     museScoreFiles(root);
+    tablatureTests(root);
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
     return failures ? 1 : 0;
 }

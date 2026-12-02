@@ -74,6 +74,18 @@ struct Writer {
         pugi::xml_node n = parent.append_child("staffDef");
         n.append_attribute("n") = sd.n;
         n.append_attribute("lines") = sd.lines;
+        if (sd.tabOf) {
+            // Filled from its staff when read (reScoreable makes it)
+            n.append_attribute("type") = ("tab-of-" + std::to_string(sd.tabOf)).c_str();
+            n.append_attribute("notationtype") = "tab.guitar";
+            n.append_attribute("clef.shape") = "TAB";
+            n.append_attribute("clef.line") = sd.lines;
+            std::string names;
+            for (const std::string &name : sd.strings) names += (names.empty() ? "" : " ") + name;
+            n.append_attribute("tab.strings") = names.c_str();
+            n.append_attribute("spacing") = 8;
+            return;
+        }
         clefAttrs(n, clef, "clef.");
         // MuseScore draws no key signature on percussion staves
         if (clef.shape == 'P') n.append_attribute("keysig") = "0";
@@ -163,6 +175,10 @@ struct Writer {
         if (!note.tieTo.empty() && note.tieEnd) n.append_attribute("tie") = "m";
         else if (!note.tieTo.empty()) n.append_attribute("tie") = "i";
         else if (note.tieEnd) n.append_attribute("tie") = "t";
+        if (note.string > 0 && note.fret >= 0) {
+            n.append_attribute("tab.course") = note.string;
+            n.append_attribute("tab.fret") = note.fret;
+        }
         (void)inChord;
     }
 
@@ -179,6 +195,8 @@ struct Writer {
         }
     }
 
+    bool inTab = false; // writing a tablature staff
+
     void writeEvent(pugi::xml_node parent, const Event &ev, std::map<std::pair<int, int>, int> &memory)
     {
         switch (ev.kind) {
@@ -188,13 +206,13 @@ struct Writer {
             return;
         }
         case Event::MRest: {
-            pugi::xml_node r = parent.append_child(ev.visible ? "mRest" : "mSpace");
+            pugi::xml_node r = parent.append_child(ev.visible && !inTab ? "mRest" : "mSpace");
             setId(r, ev.id);
             return;
         }
         case Event::Rest:
         case Event::Space: {
-            pugi::xml_node r = parent.append_child(ev.kind == Event::Rest ? "rest" : "space");
+            pugi::xml_node r = parent.append_child(ev.kind == Event::Rest && !inTab ? "rest" : "space");
             setId(r, ev.id);
             r.append_attribute("dur") = durString(ev.dur).c_str();
             if (ev.dots) r.append_attribute("dots") = ev.dots;
@@ -207,7 +225,14 @@ struct Writer {
         for (size_t i = 0; i < order.size(); ++i) order[i] = int(i);
         std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return ev.notes[a].midi() < ev.notes[b].midi(); });
         pugi::xml_node c;
-        if (ev.notes.size() == 1) {
+        if (inTab) {
+            // Frets: a group of notes on strings
+            c = parent.append_child("tabGrp");
+            setId(c, ev.id);
+            c.append_attribute("dur") = durString(ev.dur).c_str();
+            if (ev.dots) c.append_attribute("dots") = ev.dots;
+            for (int i : order) writeNote(c.append_child("note"), ev.notes[i], memory, true);
+        } else if (ev.notes.size() == 1) {
             c = parent.append_child("note");
             c.append_attribute("dur") = durString(ev.dur).c_str();
             if (ev.dots) c.append_attribute("dots") = ev.dots;
@@ -378,6 +403,7 @@ struct Writer {
             if (!m.left.empty()) mn.append_attribute("left") = m.left.c_str();
             if (!m.right.empty()) mn.append_attribute("right") = m.right.c_str();
             for (const StaffMeasure &s : m.staves) {
+                inTab = std::any_of(score.staffDefs.begin(), score.staffDefs.end(), [&](const StaffDef &d) { return d.n == s.n && d.tabOf; });
                 pugi::xml_node st = mn.append_child("staff");
                 st.append_attribute("n") = s.n;
                 std::map<std::pair<int, int>, int> memory; // shared by the layers

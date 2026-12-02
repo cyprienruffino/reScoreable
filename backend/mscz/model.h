@@ -68,6 +68,8 @@ struct Note {
     bool cautionary = false;
     std::string tieTo; // id of the note this one is tied to
     bool tieEnd = false;
+    int string = 0; // tablature: 1 the top string, 0 none
+    int fret = -1;
     int midi() const;
     int tpc() const;
 };
@@ -149,6 +151,10 @@ struct StaffDef {
     int lines = 5;
     Clef clef;
     std::string label, labelAbbr;
+    // Tablature: the staff it shows (its notes, on strings), and its strings
+    // from the top, as MEI names ("g2"); tabOf 0 for other staves
+    int tabOf = 0;
+    std::vector<std::string> strings;
 };
 
 struct Group {
@@ -166,6 +172,9 @@ struct Score {
     std::vector<Measure> measures;
 };
 
+std::string midiName(int midi); // 40 -> "e2"
+int nameMidi(const std::string &name); // "e2" -> 40
+
 // Shared helpers
 Frac durationOf(int dur, int dots); // nominal length of a MEI @dur + dots
 int parseKeySig(const std::string &s, bool *ok = nullptr); // "2s" -> 2, "3f" -> -3
@@ -180,5 +189,10 @@ struct Warnings {
     void add(const std::string &w);
     std::string joined() const;
 };
+
+// Tablature read as its own staff of notes made into a staff with a
+// tablature under it, and a tablature under a staff of the same notes
+// linked to it: its strings and frets given to the staff's notes
+void linkTablature(Score *score, Warnings *warnings);
 
 } // namespace mscz

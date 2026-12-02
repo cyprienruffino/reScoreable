@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <set>
+#include <sstream>
 
 namespace mscz {
 
@@ -207,6 +208,11 @@ struct Reader {
         if (pugi::xml_node l = child(n, "label")) sd.label = trim(textOf(l));
         if (pugi::xml_node l = child(n, "labelAbbr")) sd.labelAbbr = trim(textOf(l));
         if (sd.label.empty() && !attr(n, "label.abbr").empty()) sd.labelAbbr = attr(n, "label.abbr");
+        const std::string type = attr(n, "type");
+        if (type.rfind("tab-of-", 0) == 0) sd.tabOf = std::atoi(type.c_str() + 7);
+        std::istringstream strings(attr(n, "tab.strings"));
+        for (std::string name; strings >> name;) sd.strings.push_back(name);
+        if (!sd.strings.empty()) sd.clef.shape = 'T';
         return sd;
     }
 
@@ -338,6 +344,8 @@ struct Reader {
             note->alter = note->alter > 0 ? 2 : -2;
         }
         *tie = attr(n, "tie");
+        note->string = n.attribute("tab.course").as_int(0);
+        note->fret = n.attribute("tab.fret").as_int(-1);
     }
 
     void readEventChildren(const pugi::xml_node &n, Event *ev)
@@ -435,7 +443,7 @@ struct Reader {
                 ev.notes.push_back(note);
                 readEventChildren(n, &ev);
                 layer->events.push_back(ev);
-            } else if (name == "chord") {
+            } else if (name == "chord" || name == "tabGrp") {
                 Event ev;
                 ev.kind = Event::Chord;
                 ev.id = attr(n, "xml:id");
@@ -833,6 +841,7 @@ bool readMei(const std::string &mei, Score *score, Warnings *w, std::string *err
                     l.events.erase(l.events.begin());
                 }
     computeTiming(*score);
+    linkTablature(score, w);
     return true;
 }
 

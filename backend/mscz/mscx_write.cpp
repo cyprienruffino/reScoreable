@@ -538,6 +538,10 @@ struct Writer {
             }
             add(ne, "pitch", n.midi());
             add(ne, "tpc", n.tpc());
+            if (n.string > 0 && n.fret >= 0) {
+                add(ne, "fret", n.fret);
+                add(ne, "string", n.string - 1); // MuseScore's top string is 0
+            }
         }
     }
 
@@ -825,11 +829,30 @@ struct Writer {
                 pugi::xml_node st = add(p, "Staff");
                 st.append_attribute("id") = si + 1;
                 pugi::xml_node type = add(st, "StaffType");
-                type.append_attribute("group") = "pitched";
-                add(type, "name", "stdNormal");
-                if (sd.lines != 5) add(type, "lines", sd.lines);
-                if (sd.clef.shape == 'P' || sd.clef.shape == 'T')
-                    w->add("percussion and tablature staves written as normal staves");
+                if (!sd.strings.empty()) {
+                    // As MuseScore writes a tablature of its own
+                    type.append_attribute("group") = "tablature";
+                    add(type, "name", sd.strings.size() == 4 ? "tab4StrCommon" : "tab6StrCommon");
+                    add(type, "lines", int(sd.strings.size()));
+                    add(type, "lineDistance", "1.5");
+                    add(type, "durations", 0);
+                    add(type, "fretUseTextStyle", 1);
+                    add(type, "fretTextStyle", "tab_fret_number");
+                    add(type, "linesThrough", 0);
+                    add(type, "minimStyle", 1);
+                    add(type, "onLines", 1);
+                    add(type, "showRests", 0);
+                    add(type, "stemsDown", 1);
+                    add(type, "stemsThrough", 0);
+                    add(type, "upsideDown", 0);
+                    add(type, "useNumbers", 1);
+                } else {
+                    type.append_attribute("group") = "pitched";
+                    add(type, "name", "stdNormal");
+                    if (sd.lines != 5) add(type, "lines", sd.lines);
+                    if (sd.clef.shape == 'P' || sd.clef.shape == 'T')
+                        w->add("percussion and tablature staves written as normal staves");
+                }
                 int col = 0;
                 for (const Group &g : score.groups) {
                     if (g.staves.empty() || g.staves.front() != sd.n) continue;
@@ -851,7 +874,7 @@ struct Writer {
                 }
             }
             const StaffDef &first = score.staffDefs[part.front()];
-            std::string name = first.label;
+            std::string name = first.label.empty() && !first.strings.empty() ? "Tab" : first.label;
             add(p, "trackName", name.empty() ? "Piano" : name);
             pugi::xml_node ins = add(p, "Instrument");
             ins.append_attribute("id") = "piano";
@@ -863,6 +886,11 @@ struct Writer {
             add(ins, "minPitchA", 21);
             add(ins, "maxPitchA", 108);
             add(ins, "instrumentId", "keyboard.piano");
+            if (!first.strings.empty()) {
+                pugi::xml_node strings = add(ins, "StringData");
+                add(strings, "frets", 24);
+                for (auto name = first.strings.rbegin(); name != first.strings.rend(); ++name) add(strings, "string", nameMidi(*name));
+            }
             for (int k = 0; k < int(part.size()); ++k) {
                 const Clef &c = score.staffDefs[part[k]].clef;
                 std::string t = clefType(c, w);

@@ -183,6 +183,7 @@ struct Reader {
         Clef clef;
         int lines = 5;
         std::string label, abbr;
+        std::vector<std::string> strings; // tablature, from the top
     };
     std::vector<StaffInfo> staves;
 
@@ -224,7 +225,12 @@ struct Reader {
                 if (type.child("lines")) info.lines = type.child("lines").text().as_int(5);
                 std::string group = type.attribute("group").as_string();
                 if (group == "percussion") info.clef = clefFromType("PERC", w);
-                if (group == "tablature") info.clef = clefFromType("TAB", w);
+                if (group == "tablature") {
+                    info.clef = clefFromType("TAB", w);
+                    // Its strings, from the lowest
+                    for (pugi::xml_node string : ins.child("StringData").children("string"))
+                        info.strings.insert(info.strings.begin(), midiName(string.text().as_int()));
+                }
                 std::string dc = txt(st, "defaultClef");
                 if (dc.empty()) dc = txt(st, "defaultConcertClef");
                 for (pugi::xml_node c : ins.children("clef"))
@@ -732,6 +738,11 @@ struct Reader {
                 if (it != oldTies.end()) oldTieEnds.push_back({it->second, n.id});
             }
         }
+        // On a string (MuseScore counts from 0, the top one) and fret
+        if (ne.child("fret") && ne.child("string")) {
+            n.string = ne.child("string").text().as_int() + 1;
+            n.fret = ne.child("fret").text().as_int();
+        }
         noteAt[{mi, s, v, tick, index}] = n.id;
         ev->notes.push_back(n);
     }
@@ -903,6 +914,7 @@ bool readMscx(const std::string &mscx, Score *score, Warnings *w, std::string *e
         d.lines = r.staves[i].lines;
         d.label = r.staves[i].label;
         d.labelAbbr = r.staves[i].abbr;
+        d.strings = r.staves[i].strings;
         score->staffDefs.push_back(d);
     }
     // Measures some staves lack
@@ -934,6 +946,7 @@ bool readMscx(const std::string &mscx, Score *score, Warnings *w, std::string *e
     computeTiming(*score);
     r.resolve();
     if (!r.hasAccidentals || old) r.inferAccidentals();
+    linkTablature(score, w);
     return true;
 }
 

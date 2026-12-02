@@ -1,6 +1,10 @@
 #include "internal.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstdlib>
+#include <map>
+#include <tuple>
 
 namespace mscz {
 
@@ -165,6 +169,103 @@ void computeTiming(Score &score)
                     t += ev.len;
                 }
             }
+    }
+}
+
+} // namespace mscz
+
+namespace mscz {
+
+std::string midiName(int midi)
+{
+    static const char *names[12] = { "c", "cs", "d", "ds", "e", "f", "fs", "g", "gs", "a", "as", "b" };
+    return names[((midi % 12) + 12) % 12] + std::to_string(midi / 12 - 1);
+}
+
+int nameMidi(const std::string &name)
+{
+    if (name.empty() || stepFromName(name[0]) < 0) return -1;
+    size_t i = 1;
+    int alter = 0;
+    for (; i < name.size() && !std::isdigit((unsigned char)name[i]) && name[i] != '-'; ++i)
+        alter += name[i] == 's' || name[i] == '#' ? 1 : name[i] == 'f' || name[i] == 'b' ? -1 : 0;
+    return (std::atoi(name.c_str() + i) + 1) * 12 + kStepSemitones[stepFromName(name[0])] + alter;
+}
+
+namespace {
+
+// The notes of a staff, by measure, onset and pitch
+using NoteKey = std::tuple<size_t, int64_t, int64_t, int>;
+
+std::map<NoteKey, Note *> notesOf(Score *score, int staff)
+{
+    std::map<NoteKey, Note *> notes;
+    for (size_t mi = 0; mi < score->measures.size(); ++mi)
+        for (StaffMeasure &sm : score->measures[mi].staves)
+            if (sm.n == staff)
+                for (Layer &l : sm.layers)
+                    for (Event &e : l.events)
+                        if (e.kind == Event::Chord && !e.grace)
+                            for (Note &n : e.notes) notes.emplace(NoteKey { mi, e.onset.n, e.onset.d, n.midi() }, &n);
+    return notes;
+}
+
+} // namespace
+
+void linkTablature(Score *score, Warnings *w)
+{
+    for (size_t i = 0; i < score->staffDefs.size(); ++i) {
+        if (score->staffDefs[i].clef.shape != 'T' && !score->staffDefs[i].tabOf) continue;
+        StaffDef &tab = score->staffDefs[i];
+        if (tab.strings.empty()) {
+            w->add("tablature without its strings read as a staff");
+            tab.clef = Clef {};
+            tab.lines = 5;
+            continue;
+        }
+        const std::map<NoteKey, Note *> tabNotes = notesOf(score, tab.n);
+        // The staff above, if it has the same notes
+        if (!tab.tabOf && i > 0 && score->staffDefs[i - 1].clef.shape != 'T' && !tabNotes.empty()) {
+            const std::map<NoteKey, Note *> above = notesOf(score, score->staffDefs[i - 1].n);
+            size_t same = 0;
+            for (const auto &entry : tabNotes) same += above.count(entry.first);
+            if (same * 10 >= tabNotes.size() * 8) tab.tabOf = score->staffDefs[i - 1].n;
+        }
+        if (tab.tabOf) {
+            std::map<NoteKey, Note *> source = notesOf(score, tab.tabOf);
+            for (const auto &[key, note] : tabNotes) {
+                auto found = source.find(key);
+                if (found != source.end() && found->second->string == 0 && note->string > 0) {
+                    found->second->string = note->string;
+                    found->second->fret = note->fret;
+                }
+            }
+            continue;
+        }
+        // A tablature of its own: its notes become a staff, the tablature
+        // shows them under it
+        StaffDef shown = tab;
+        int lowest = 127;
+        for (const std::string &name : tab.strings) lowest = std::min(lowest, nameMidi(name));
+        tab.clef = lowest < 40 ? Clef { 'F', 4, 8, false } : Clef { 'G', 2, 8, false };
+        tab.lines = 5;
+        tab.strings.clear();
+        int highest = 0;
+        for (const StaffDef &d : score->staffDefs) highest = std::max(highest, d.n);
+        shown.n = highest + 1;
+        shown.tabOf = tab.n;
+        shown.label.clear();
+        shown.labelAbbr.clear();
+        for (Group &g : score->groups) {
+            auto at = std::find(g.staves.begin(), g.staves.end(), tab.n);
+            if (at != g.staves.end()) g.staves.insert(at + 1, shown.n);
+        }
+        for (Measure &m : score->measures) {
+            auto clef = m.clefs.find(tab.n);
+            if (clef != m.clefs.end() && clef->second.shape == 'T') m.clefs.erase(clef);
+        }
+        score->staffDefs.insert(score->staffDefs.begin() + long(i) + 1, shown);
+        ++i;
     }
 }
 

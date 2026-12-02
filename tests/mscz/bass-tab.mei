@@ -1,0 +1,219 @@
+<?xml version="1.0"?>
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.1">
+  <meiHead>
+    <fileDesc>
+      <titleStmt>
+        <title>Untitled</title>
+      </titleStmt>
+      <pubStmt />
+    </fileDesc>
+  </meiHead>
+  <music>
+    <body>
+      <mdiv>
+        <score>
+          <scoreDef keysig="0" meter.count="4" meter.unit="4">
+            <staffGrp>
+              <staffDef n="1" lines="5" clef.shape="F" clef.line="4" clef.dis="8" clef.dis.place="below" />
+              <staffDef xml:id="ep2" n="2" spacing="8" type="tab-of-1" notationtype="tab.guitar" clef.shape="TAB" lines="4" clef.line="4" tab.strings="g2 d2 a1 e1"/>
+            </staffGrp>
+          </scoreDef>
+          <section>
+            <measure n="1" xml:id="ex">
+              <staff n="1" xml:id="ey">
+                <layer n="1" xml:id="ez">
+                  <note xml:id="q0" dur="4" pname="a" oct="2"/><note xml:id="q1" dur="4" pname="e" oct="1"/><note xml:id="q2" dur="8" pname="c" oct="3"/><note xml:id="q3" dur="8" pname="d" oct="3"/><rest dur="4"/>
+                </layer>
+              </staff>
+              <staff xml:id="ey-tab" n="2">
+                <layer n="1" xml:id="ez-tab">
+                  <tabGrp xml:id="q4" dur="4"><note xml:id="q5" tab.course="1" tab.fret="2" pname="a" oct="2"/></tabGrp><tabGrp xml:id="q6" dur="4"><note xml:id="q7" tab.course="4" tab.fret="0" pname="e" oct="1"/></tabGrp><tabGrp xml:id="q8" dur="8"><note xml:id="q9" tab.course="2" tab.fret="10" pname="c" oct="3"/></tabGrp><tabGrp xml:id="q10" dur="8"><note xml:id="q11" tab.course="1" tab.fret="7" pname="d" oct="3"/></tabGrp><space xml:id="q12" dur="4"/>
+                </layer>
+              </staff>
+            </measure>
+            <measure n="2" xml:id="e11">
+              <staff n="1" xml:id="e21">
+                <layer n="1" xml:id="e31">
+                  <mRest xml:id="e41" />
+                </layer>
+              </staff>
+              <staff xml:id="e21-tab" n="2">
+                <layer n="1" xml:id="e31-tab">
+                  <mSpace xml:id="e41-tab" />
+                </layer>
+              </staff>
+            </measure>
+            <measure n="3" xml:id="e51">
+              <staff n="1" xml:id="e61">
+                <layer n="1" xml:id="e71">
+                  <mRest xml:id="e81" />
+                </layer>
+              </staff>
+              <staff xml:id="e61-tab" n="2">
+                <layer n="1" xml:id="e71-tab">
+                  <mSpace xml:id="e81-tab" />
+                </layer>
+              </staff>
+            </measure>
+            <measure n="4" xml:id="e91">
+              <staff n="1" xml:id="ea1">
+                <layer n="1" xml:id="eb1">
+                  <mRest xml:id="ec1" />
+                </layer>
+              </staff>
+              <staff xml:id="ea1-tab" n="2">
+                <layer n="1" xml:id="eb1-tab">
+                  <mSpace xml:id="ec1-tab" />
+                </layer>
+              </staff>
+            </measure>
+            <measure n="5" xml:id="ed1">
+              <staff n="1" xml:id="ee1">
+                <layer n="1" xml:id="ef1">
+                  <mRest xml:id="eg1" />
+                </layer>
+              </staff>
+              <staff xml:id="ee1-tab" n="2">
+                <layer n="1" xml:id="ef1-tab">
+                  <mSpace xml:id="eg1-tab" />
+                </layer>
+              </staff>
+            </measure>
+            <measure n="6" xml:id="eh1">
+              <staff n="1" xml:id="ei1">
+                <layer n="1" xml:id="ej1">
+                  <mRest xml:id="ek1" />
+                </layer>
+              </staff>
+              <staff xml:id="ei1-tab" n="2">
+                <layer n="1" xml:id="ej1-tab">
+                  <mSpace xml:id="ek1-tab" />
+                </layer>
+              </staff>
+            </measure>
+            <measure n="7" xml:id="el1">
+              <staff n="1" xml:id="em1">
+                <layer n="1" xml:id="en1">
+                  <mRest xml:id="eo1" />
+                </layer>
+              </staff>
+              <staff xml:id="em1-tab" n="2">
+                <layer n="1" xml:id="en1-tab">
+                  <mSpace xml:id="eo1-tab" />
+                </layer>
+              </staff>
+            </measure>
+            <measure n="8" xml:id="ep1">
+              <staff n="1" xml:id="eq1">
+                <layer n="1" xml:id="er1">
+                  <mRest xml:id="es1" />
+                </layer>
+              </staff>
+              <staff xml:id="eq1-tab" n="2">
+                <layer n="1" xml:id="er1-tab">
+                  <mSpace xml:id="es1-tab" />
+                </layer>
+              </staff>
+            </measure>
+            <measure n="9" xml:id="et1">
+              <staff n="1" xml:id="eu1">
+                <layer n="1" xml:id="ev1">
+                  <mRest xml:id="ew1" />
+                </layer>
+              </staff>
+              <staff xml:id="eu1-tab" n="2">
+                <layer n="1" xml:id="ev1-tab">
+                  <mSpace xml:id="ew1-tab" />
+                </layer>
+              </staff>
+            </measure>
+            <measure n="10" xml:id="ex1">
+              <staff n="1" xml:id="ey1">
+                <layer n="1" xml:id="ez1">
+                  <mRest xml:id="e02" />
+                </layer>
+              </staff>
+              <staff xml:id="ey1-tab" n="2">
+                <layer n="1" xml:id="ez1-tab">
+                  <mSpace xml:id="e02-tab" />
+                </layer>
+              </staff>
+            </measure>
+            <measure n="11" xml:id="e12">
+              <staff n="1" xml:id="e22">
+                <layer n="1" xml:id="e32">
+                  <mRest xml:id="e42" />
+                </layer>
+              </staff>
+              <staff xml:id="e22-tab" n="2">
+                <layer n="1" xml:id="e32-tab">
+                  <mSpace xml:id="e42-tab" />
+                </layer>
+              </staff>
+            </measure>
+            <measure n="12" xml:id="e52">
+              <staff n="1" xml:id="e62">
+                <layer n="1" xml:id="e72">
+                  <mRest xml:id="e82" />
+                </layer>
+              </staff>
+              <staff xml:id="e62-tab" n="2">
+                <layer n="1" xml:id="e72-tab">
+                  <mSpace xml:id="e82-tab" />
+                </layer>
+              </staff>
+            </measure>
+            <measure n="13" xml:id="e92">
+              <staff n="1" xml:id="ea2">
+                <layer n="1" xml:id="eb2">
+                  <mRest xml:id="ec2" />
+                </layer>
+              </staff>
+              <staff xml:id="ea2-tab" n="2">
+                <layer n="1" xml:id="eb2-tab">
+                  <mSpace xml:id="ec2-tab" />
+                </layer>
+              </staff>
+            </measure>
+            <measure n="14" xml:id="ed2">
+              <staff n="1" xml:id="ee2">
+                <layer n="1" xml:id="ef2">
+                  <mRest xml:id="eg2" />
+                </layer>
+              </staff>
+              <staff xml:id="ee2-tab" n="2">
+                <layer n="1" xml:id="ef2-tab">
+                  <mSpace xml:id="eg2-tab" />
+                </layer>
+              </staff>
+            </measure>
+            <measure n="15" xml:id="eh2">
+              <staff n="1" xml:id="ei2">
+                <layer n="1" xml:id="ej2">
+                  <mRest xml:id="ek2" />
+                </layer>
+              </staff>
+              <staff xml:id="ei2-tab" n="2">
+                <layer n="1" xml:id="ej2-tab">
+                  <mSpace xml:id="ek2-tab" />
+                </layer>
+              </staff>
+            </measure>
+            <measure n="16" right="end" xml:id="el2">
+              <staff n="1" xml:id="em2">
+                <layer n="1" xml:id="en2">
+                  <mRest xml:id="eo2" />
+                </layer>
+              </staff>
+              <staff xml:id="em2-tab" n="2">
+                <layer n="1" xml:id="en2-tab">
+                  <mSpace xml:id="eo2-tab" />
+                </layer>
+              </staff>
+            </measure>
+          </section>
+        </score>
+      </mdiv>
+    </body>
+  </music>
+</mei>
