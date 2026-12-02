@@ -34,6 +34,8 @@ Rectangle {
         { id: "piano", label: "Piano" },
         { id: "treble8vb", label: "Treble 8vb" },
         { id: "bass8vb", label: "Bass 8vb" },
+        { id: "bass-tab", label: "Bass + tab" },
+        { id: "guitar-tab", label: "Guitar + tab" },
         { id: "alto", label: "Alto" },
         { id: "tenor", label: "Tenor" }
     ]
@@ -226,15 +228,18 @@ Rectangle {
                     width: 360
                     height: 96
                     text: "Create"
-                    onClicked: newScore.visible = false || scores.create({
-                        title: "Untitled",
-                        instrument: scores.instrument,
-                        fifths: scores.fifths,
-                        beats: scores.meter[0],
-                        beatUnit: scores.meter[1],
-                        measures: scores.measures,
-                        pickup: scores.pickup
-                    })
+                    onClicked: {
+                        newScore.visible = false
+                        scores.create({
+                            title: "Untitled",
+                            instrument: scores.instrument,
+                            fifths: scores.fifths,
+                            beats: scores.meter[0],
+                            beatUnit: scores.meter[1],
+                            measures: scores.measures,
+                            pickup: scores.pickup
+                        })
+                    }
                 }
 
         }

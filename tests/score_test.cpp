@@ -386,6 +386,40 @@ int main()
         grid.setChordsIn(measures[0], {});
         check(countText(grid.chordGrid(), R"("chords":[])") == int(after.size()) - 1, "the eraser empties a box");
     }
+    // Tablature: a 4-string bass tab under a bass 8vb staff
+    {
+        Score bass;
+        NewScoreOptions o;
+        o.instrument = "bass8vb";
+        bass.create(o);
+        // E1, G1, A1 and D2: from the top line (A2), 10, 8, 7 and 4 steps down
+        std::string id = bass.firstEvent();
+        for (int steps : { 10, 8, 7, 4 }) {
+            id = bass.nextEvent(bass.setNote(id, steps, 4, 0), 1);
+        }
+        const std::string first = bass.firstEvent();
+        check(!bass.addTablatureTo(first, "bass4").empty(), "a tablature staff is added");
+        const std::string engraved = bass.engravingMei();
+        check(countText(engraved, "<tabGrp ") >= 4 && countText(engraved, R"(tab.strings="g2 d2 a1 e1")") == 1, "the tablature has the notes, on the bass's strings", engraved);
+        check(countText(engraved, R"(tab.course="4" tab.fret="0")") >= 1, "E1 is the open E string", engraved);
+        check(countText(engraved, R"(tab.course="2" tab.fret="0")") + countText(engraved, R"(tab.course="3" tab.fret="5")") >= 1, "D2 is on a string near", engraved);
+        check(engraves(engraved), "a score with tablature engraves");
+        // A fret set on the tablature changes the note
+        const std::string fretted = bass.setFret(first + "-tab", 3, 2);
+        check(fretted == first, "a fret set on the tablature note sets the staff's note");
+        const std::string after = bass.engravingMei();
+        check(countText(after, R"(tab.course="3" tab.fret="2")") >= 1, "and the tablature shows it", after);
+        check(bass.describe(first).find(R"("pname":"b","oct":1)") != std::string::npos, "string 3 (A) fret 2 is a B1", bass.describe(first));
+        // Saved with its tablature, read back without doubling it
+        const std::string saved = bass.mei();
+        Score reloaded;
+        reloaded.load(saved);
+        check(countText(reloaded.mei(), "<tabGrp ") == countText(saved, "<tabGrp "), "the tablature reads back the same", reloaded.mei());
+        check(countText(reloaded.mei(false), "<tabGrp ") == 0, "and can be left out (for MIDI)");
+        bass.undo();
+        check(bass.describe(first).find(R"("pname":"e","oct":1)") != std::string::npos, "setting a fret undoes", bass.describe(first));
+        check(!bass.removeTablature(first).empty() && countText(bass.engravingMei(), "<tabGrp ") == 0, "the tablature can be removed");
+    }
     std::printf("%s\n", failures ? "FAILED" : "all passed");
     (void)last;
     (void)second;

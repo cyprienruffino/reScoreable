@@ -575,7 +575,7 @@ private:
         } else if (format == "mei") {
             data = QByteArray::fromStdString(mei);
         } else if (format == "mid") {
-            data = m_engraver.midi(mei);
+            data = m_engraver.midi(m_score.mei(false)); // tab notes would sound twice
         } else if (format == "musicxml") {
             std::string warnings;
             data = QByteArray::fromStdString(mscz::meiToMusicXml(mei, &warnings));

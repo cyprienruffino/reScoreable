@@ -102,6 +102,8 @@ bool Score::load(const std::string &mei, std::string *error)
     m_document.reset(document);
     m_undo.clear();
     m_redo.clear();
+    // Tablature is made from its staff: what a file holds of it goes
+    clearTablature(m_document);
     for (const pugi::xpath_node &found : m_document.select_nodes("//*[@xml:id]")) {
         m_ids.insert(found.node().attribute("xml:id").value());
     }
@@ -144,8 +146,16 @@ bool Score::load(const std::string &mei, std::string *error)
 void Score::create(const NewScoreOptions &options)
 {
     std::vector<std::string> clefs;
+    // Bass and guitar with tablature: notation (an octave up, as usual) and tab
+    std::string tuning;
     if (options.instrument == "piano") {
         clefs = { "treble", "bass" };
+    } else if (options.instrument == "bass-tab") {
+        clefs = { "bass8vb" };
+        tuning = "bass4";
+    } else if (options.instrument == "guitar-tab") {
+        clefs = { "treble8vb" };
+        tuning = "guitar6";
     } else {
         clefs = { options.instrument };
     }
@@ -201,12 +211,24 @@ void Score::create(const NewScoreOptions &options)
     }
     mei << "</section></score></mdiv></body></music></mei>";
     load(mei.str());
+    if (!tuning.empty()) {
+        addTablatureTo(firstEvent(), tuning);
+        m_undo.clear();
+    }
 }
 
-std::string Score::mei() const
+std::string Score::mei(bool withTablature) const
 {
     std::ostringstream out;
-    m_document.save(out, "  ", pugi::format_default, pugi::encoding_utf8);
+    if (!withTablature || !hasTablature()) {
+        m_document.save(out, "  ", pugi::format_default, pugi::encoding_utf8);
+        return out.str();
+    }
+    // With the tablature staves filled in, for other apps
+    pugi::xml_document copy;
+    copy.reset(m_document);
+    addTablature(copy);
+    copy.save(out, "  ", pugi::format_default, pugi::encoding_utf8);
     return out.str();
 }
 
@@ -672,6 +694,7 @@ std::string Score::engravingMei() const
     pugi::xml_document copy;
     copy.reset(m_document);
     addPageHeader(copy);
+    addTablature(copy);
     hideParts(copy);
     std::ostringstream out;
     copy.save(out, "", pugi::format_raw, pugi::encoding_utf8);
@@ -691,6 +714,7 @@ std::string Score::excerpt(const std::string &firstMeasure, const std::string &e
 {
     pugi::xml_document copy;
     copy.reset(m_document);
+    addTablature(copy); // from the score's start: a fret follows the previous one
     pugi::xml_node section = copy.select_node("//*[local-name()='section']").node();
     pugi::xml_node scoreDef = copy.select_node("//*[local-name()='score']/*[local-name()='scoreDef']").node();
     if (!section || !scoreDef) {
@@ -863,7 +887,7 @@ std::vector<std::pair<int, std::string>> Score::staffList() const
             const std::string shape = def.child("clef") ? def.child("clef").attribute("shape").value() : def.attribute("clef.shape").value();
             pugi::xml_node staff = firstMeasure.find_child_by_attribute("staff", "n", def.attribute("n").value());
             const auto clef = clefNames.find(staff ? clefOf(staff) : "");
-            name = shape == "perc" ? "Percussion" : clef != clefNames.end() ? clef->second : "Staff";
+            name = shape == "perc" ? "Percussion" : shape == "TAB" ? "Tab" : clef != clefNames.end() ? clef->second : "Staff";
         }
         list.emplace_back(n, name);
     }
@@ -1208,6 +1232,354 @@ void Score::hideParts(pugi::xml_node root) const
                 break;
             }
         }
+    }
+}
+
+// Tablature
+
+namespace {
+
+// Tunings, from the top string (course 1), as sounding pitches
+const std::map<std::string, std::vector<std::string>> &tunings()
+{
+    static const std::map<std::string, std::vector<std::string>> list = {
+        { "bass4", { "g2", "d2", "a1", "e1" } },
+        { "guitar6", { "e4", "b3", "g3", "d3", "a2", "e2" } },
+    };
+    return list;
+}
+
+constexpr int NATURALS[7] = { 0, 2, 4, 5, 7, 9, 11 };
+constexpr int HIGHEST_FRET = 24;
+
+// "g2" -> its MIDI number
+int midiOfName(const std::string &name)
+{
+    const char *letter = std::strchr(LETTERS, name.empty() ? 'x' : name[0]);
+    if (!letter || name.size() < 2) {
+        return 0;
+    }
+    return (std::atoi(name.c_str() + 1) + 1) * 12 + NATURALS[letter - LETTERS];
+}
+
+std::vector<int> openStrings(pugi::xml_node staffDef)
+{
+    std::vector<int> strings;
+    std::istringstream in(staffDef.attribute("tab.strings").value());
+    for (std::string name; in >> name;) {
+        strings.push_back(midiOfName(name));
+    }
+    return strings;
+}
+
+// The staff a tablature staff shows, or 0
+int tabSource(pugi::xml_node staffDef)
+{
+    const std::string_view type = staffDef.attribute("type").value();
+    return type.starts_with("tab-of-") ? std::atoi(type.data() + 7) : 0;
+}
+
+} // namespace
+
+int Score::midiOf(pugi::xml_node note) const
+{
+    auto alterOf = [](std::string_view accid) {
+        return accid == "s" ? 1 : accid == "f" ? -1 : accid == "ss" || accid == "x" ? 2 : accid == "ff" ? -2 : 0;
+    };
+    const std::string_view written = note.attribute("accid").value();
+    const int step = noteStep(note);
+    return (step / 7 + 1) * 12 + NATURALS[step % 7] + alterOf(written.empty() ? note.attribute("accid.ges").value() : written);
+}
+
+bool Score::hasTablature() const
+{
+    return m_document.find_node([](pugi::xml_node n) { return std::strcmp(n.name(), "staffDef") == 0 && tabSource(n) > 0; });
+}
+
+void Score::clearTablature(pugi::xml_node root)
+{
+    std::set<std::string> tabs;
+    for (const pugi::xpath_node &found : root.select_nodes("//*[local-name()='staffDef']")) {
+        if (tabSource(found.node())) {
+            tabs.insert(found.node().attribute("n").value());
+        }
+    }
+    std::vector<pugi::xml_node> removed;
+    for (const pugi::xpath_node &found : root.select_nodes("//*[local-name()='measure']/*[local-name()='staff']")) {
+        if (tabs.count(found.node().attribute("n").value())) {
+            removed.push_back(found.node());
+        }
+    }
+    for (pugi::xml_node node : removed) {
+        node.parent().remove_child(node);
+    }
+}
+
+// Fills the tablature staves of a copy from their staves' first voice: the
+// same rhythm, each note on a string and fret. A position set on a note
+// (tab.course and tab.fret) is kept if it still gives its pitch; others go
+// near the previous note, low on the neck.
+void Score::addTablature(pugi::xml_node root) const
+{
+    clearTablature(root);
+    for (const pugi::xpath_node &foundDef : root.select_nodes("//*[local-name()='staffDef']")) {
+        pugi::xml_node def = foundDef.node();
+        const int source = tabSource(def);
+        const std::vector<int> strings = openStrings(def);
+        if (!source || strings.empty()) {
+            continue;
+        }
+        int lastFret = -1, lastCourse = 0;
+        // The positions of a chord's notes (or a note), on different strings
+        auto place = [&](std::vector<pugi::xml_node> notes) {
+            std::sort(notes.begin(), notes.end(), [&](pugi::xml_node a, pugi::xml_node b) { return midiOf(a) > midiOf(b); });
+            std::vector<std::pair<int, int>> positions; // course, fret, by note
+            std::set<int> used;
+            for (pugi::xml_node note : notes) {
+                const int midi = midiOf(note);
+                int course = note.attribute("tab.course").as_int(0), fret = note.attribute("tab.fret").as_int(-1);
+                const bool kept = course >= 1 && course <= int(strings.size()) && fret >= 0 && strings[course - 1] + fret == midi && !used.count(course);
+                if (!kept) {
+                    course = 0;
+                    double best = 1e9;
+                    for (int c = 1; c <= int(strings.size()); c++) {
+                        const int f = midi - strings[c - 1];
+                        if (f < 0 || f > HIGHEST_FRET || used.count(c)) {
+                            continue;
+                        }
+                        double cost = lastFret < 0 ? f : std::abs(f - lastFret) + (f > 12 ? 3 : 0) - (c == lastCourse ? 0.5 : 0);
+                        cost += f == 0 ? -0.25 : 0; // open strings are easy
+                        if (cost < best) {
+                            best = cost;
+                            course = c;
+                            fret = f;
+                        }
+                    }
+                }
+                positions.push_back({ course, fret });
+                if (course) {
+                    used.insert(course);
+                }
+            }
+            for (size_t i = 0; i < notes.size(); i++) {
+                notes[i].remove_attribute("tab.course");
+                notes[i].remove_attribute("tab.fret");
+                if (positions[i].first) {
+                    notes[i].append_attribute("tab.course") = positions[i].first;
+                    notes[i].append_attribute("tab.fret") = positions[i].second;
+                }
+            }
+            if (!positions.empty() && positions.front().first) {
+                lastCourse = positions.front().first;
+                lastFret = positions.front().second;
+            }
+        };
+        // The layer, as tablature: notes and chords become groups of frets
+        auto convert = [&](auto &self, pugi::xml_node from, pugi::xml_node to) -> void {
+            for (pugi::xml_node child : from.children()) {
+                const std::string_view name = child.name();
+                const std::string id = child.attribute("xml:id").value();
+                if (name == "beam" || name == "tuplet") {
+                    pugi::xml_node group = to.append_copy(child);
+                    while (group.first_child()) {
+                        group.remove_child(group.first_child());
+                    }
+                    group.attribute("xml:id").set_value((id + "-tab").c_str());
+                    self(self, child, group);
+                } else if (name == "note" || name == "chord") {
+                    pugi::xml_node group = to.append_child("tabGrp");
+                    group.append_attribute("xml:id") = (id + "-tab").c_str();
+                    for (const char *attribute : { "dur", "dots" }) {
+                        if (child.attribute(attribute)) {
+                            group.append_attribute(attribute) = child.attribute(attribute).value();
+                        }
+                    }
+                    // No rhythm stems: the notation above shows the rhythm
+                    std::vector<pugi::xml_node> notes;
+                    if (name == "note") {
+                        notes.push_back(child);
+                    } else {
+                        for (pugi::xml_node note : child.children("note")) {
+                            notes.push_back(note);
+                        }
+                    }
+                    place(notes);
+                    for (pugi::xml_node note : notes) {
+                        if (!note.attribute("tab.course")) {
+                            continue; // out of the strings' range
+                        }
+                        pugi::xml_node tabNote = group.append_child("note");
+                        tabNote.append_attribute("xml:id") = (std::string(note.attribute("xml:id").value()) + "-tab").c_str();
+                        tabNote.append_attribute("tab.course") = note.attribute("tab.course").value();
+                        tabNote.append_attribute("tab.fret") = note.attribute("tab.fret").value();
+                        for (const char *attribute : { "pname", "oct", "accid.ges", "accid" }) {
+                            if (note.attribute(attribute)) {
+                                tabNote.append_attribute(attribute) = note.attribute(attribute).value();
+                            }
+                        }
+                    }
+                } else if (name == "rest" || name == "mRest" || name == "space" || name == "mSpace") {
+                    // Rests left blank, as in printed tab
+                    pugi::xml_node copy = to.append_copy(child);
+                    copy.set_name(name == "rest" || name == "space" ? "space" : "mSpace");
+                    copy.attribute("xml:id").set_value((id + "-tab").c_str());
+                }
+            }
+        };
+        for (const pugi::xpath_node &foundMeasure : root.select_nodes("//*[local-name()='measure']")) {
+            pugi::xml_node measure = foundMeasure.node();
+            pugi::xml_node staff = measure.find_child_by_attribute("staff", "n", std::to_string(source).c_str());
+            if (!staff) {
+                continue;
+            }
+            pugi::xml_node tabStaff = measure.insert_child_after("staff", staff);
+            tabStaff.append_attribute("xml:id") = (std::string(staff.attribute("xml:id").value()) + "-tab").c_str();
+            tabStaff.append_attribute("n") = def.attribute("n").value();
+            pugi::xml_node layer = tabStaff.append_child("layer");
+            layer.append_attribute("n") = 1;
+            if (pugi::xml_node first = staff.child("layer")) {
+                layer.append_attribute("xml:id") = (std::string(first.attribute("xml:id").value()) + "-tab").c_str();
+                convert(convert, first, layer);
+            }
+        }
+    }
+}
+
+std::string Score::addTablatureTo(const std::string &eventId, const std::string &tuning)
+{
+    pugi::xml_node staff = ancestor(byId(eventId), "staff");
+    const auto strings = tunings().find(tuning);
+    if (!staff || strings == tunings().end()) {
+        return "";
+    }
+    const std::string n = staff.attribute("n").value();
+    pugi::xml_node score = ancestor(staff, "score");
+    pugi::xml_node def = score.find_node([&](pugi::xml_node node) { return std::strcmp(node.name(), "staffDef") == 0 && n == node.attribute("n").value(); });
+    if (!def || tabSource(def)) {
+        return "";
+    }
+    // Already has one: changes its tuning
+    pugi::xml_node tab = score.find_node([&](pugi::xml_node node) { return std::strcmp(node.name(), "staffDef") == 0 && tabSource(node) == std::atoi(n.c_str()); });
+    snapshot();
+    if (!tab) {
+        int highest = 0;
+        for (const pugi::xpath_node &found : score.select_nodes(".//*[local-name()='staffDef']")) {
+            highest = std::max(highest, found.node().attribute("n").as_int());
+        }
+        tab = def.parent().insert_child_after("staffDef", def);
+        tab.append_attribute("xml:id") = newId().c_str();
+        tab.append_attribute("n") = highest + 1;
+        tab.append_attribute("type") = ("tab-of-" + n).c_str();
+        tab.append_attribute("notationtype") = "tab.guitar";
+        tab.append_attribute("clef.shape") = "TAB";
+        tab.append_attribute("lines") = 0;
+        tab.append_attribute("clef.line") = 0;
+        tab.append_attribute("tab.strings") = "";
+        tab.append_attribute("spacing") = 8; // close under its staff, a pair
+    }
+    std::string names;
+    for (const std::string &name : strings->second) {
+        names += (names.empty() ? "" : " ") + name;
+    }
+    tab.attribute("lines").set_value(int(strings->second.size()));
+    tab.attribute("clef.line").set_value(int(strings->second.size()));
+    tab.attribute("tab.strings").set_value(names.c_str());
+    // Positions chosen for the old tuning don't hold
+    for (const pugi::xpath_node &found : m_document.select_nodes("//*[local-name()='note'][@tab.course]")) {
+        if (ancestor(found.node(), "staff").attribute("n").value() == n) {
+            found.node().remove_attribute("tab.course");
+            found.node().remove_attribute("tab.fret");
+        }
+    }
+    return eventId;
+}
+
+std::string Score::removeTablature(const std::string &eventId)
+{
+    pugi::xml_node staff = ancestor(byId(sourceId(eventId)), "staff");
+    if (!staff) {
+        return "";
+    }
+    const int n = staff.attribute("n").as_int();
+    pugi::xml_node tab = m_document.find_node([&](pugi::xml_node node) { return std::strcmp(node.name(), "staffDef") == 0 && tabSource(node) == n; });
+    if (!tab) {
+        return "";
+    }
+    snapshot();
+    m_hiddenStaves.erase(tab.attribute("n").as_int());
+    tab.parent().remove_child(tab);
+    return sourceId(eventId);
+}
+
+std::string Score::sourceId(const std::string &id)
+{
+    return id.ends_with("-tab") ? id.substr(0, id.size() - 4) : id;
+}
+
+std::string Score::setFret(const std::string &noteId, int course, int fret)
+{
+    pugi::xml_node note = byId(sourceId(noteId));
+    pugi::xml_node staff = ancestor(note, "staff");
+    if (!note || std::strcmp(note.name(), "note") != 0 || !staff || fret < 0 || fret > HIGHEST_FRET) {
+        return "";
+    }
+    const int n = staff.attribute("n").as_int();
+    pugi::xml_node tab = m_document.find_node([&](pugi::xml_node node) { return std::strcmp(node.name(), "staffDef") == 0 && tabSource(node) == n; });
+    const std::vector<int> strings = openStrings(tab);
+    if (course < 1 || course > int(strings.size())) {
+        return "";
+    }
+    snapshot();
+    setMidi(note, strings[course - 1] + fret);
+    note.remove_attribute("tab.course");
+    note.remove_attribute("tab.fret");
+    note.append_attribute("tab.course") = course;
+    note.append_attribute("tab.fret") = fret;
+    return note.attribute("xml:id").value();
+}
+
+// Spells a MIDI pitch as the key would: sharps in sharp keys, flats in flat ones
+void Score::setMidi(pugi::xml_node note, int midi)
+{
+    const int fifths = keyFifths();
+    const int pitch = ((midi % 12) + 12) % 12;
+    int letter = -1, alter = 0;
+    for (int l = 0; l < 7 && letter < 0; l++) {
+        if (NATURALS[l] == pitch && keyAccidental(LETTERS[l]).empty()) {
+            letter = l;
+        }
+    }
+    if (letter < 0) {
+        // The key's own accidental first, then sharps or flats as the key goes
+        for (int l = 0; l < 7 && letter < 0; l++) {
+            const std::string accid = keyAccidental(LETTERS[l]);
+            const int a = accid == "s" ? 1 : accid == "f" ? -1 : 0;
+            if (a && (NATURALS[l] + a + 12) % 12 == pitch) {
+                letter = l;
+                alter = a;
+            }
+        }
+    }
+    for (int l = 0; l < 7 && letter < 0; l++) {
+        const int a = fifths < 0 ? -1 : 1;
+        if ((NATURALS[l] + a + 12) % 12 == pitch) {
+            letter = l;
+            alter = a;
+        }
+    }
+    for (int l = 0; l < 7 && letter < 0; l++) {
+        if (NATURALS[l] == pitch) {
+            letter = l;
+        }
+    }
+    const int octave = (midi - NATURALS[letter] - alter) / 12 - 1;
+    setPitch(note, octave * 7 + letter);
+    // setPitch gave the key's accidental: the one needed, if another
+    const std::string keyAccid = keyAccidental(LETTERS[letter]);
+    const int keyAlter = keyAccid == "s" ? 1 : keyAccid == "f" ? -1 : 0;
+    note.remove_attribute("accid");
+    if (alter != keyAlter) {
+        note.append_attribute("accid") = alter == 1 ? "s" : alter == -1 ? "f" : "n";
     }
 }
 

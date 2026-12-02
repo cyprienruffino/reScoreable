@@ -32,7 +32,9 @@ public:
 
     bool load(const std::string &mei, std::string *error = nullptr);
     void create(const NewScoreOptions &options);
-    std::string mei() const;
+    // The score as MEI; with its tablature staves filled in for other apps,
+    // or without (for MIDI, where they would sound twice)
+    std::string mei(bool withTablature = true) const;
     std::string title() const;
     std::string composer() const;
     int keyFifths() const;
@@ -108,6 +110,17 @@ public:
     std::string excerpt(const std::string &firstMeasure, const std::string &endMeasure) const;
     // The ids of the measures, in order
     std::vector<std::string> measureIds() const;
+    // Tablature: a tablature staff under a staff, showing its first voice on
+    // the strings of a tuning ("bass4": E A D G, "guitar6": E A D G B E),
+    // made from the staff (frets are chosen, or set with setFret). Its
+    // elements' ids are the staff's with "-tab" after them.
+    std::string addTablatureTo(const std::string &eventId, const std::string &tuning);
+    std::string removeTablature(const std::string &eventId);
+    // Puts a note (or its tablature note) on a string (from the top, 1) and fret
+    std::string setFret(const std::string &noteId, int course, int fret);
+    static std::string sourceId(const std::string &id); // a tablature element -> its staff's
+    bool hasTablature() const;
+
     // The score as engraved: with a page header holding the title and
     // composer, on the first page only, without the hidden staves
     std::string engravingMei() const;
@@ -162,6 +175,10 @@ private:
     void meterOf(pugi::xml_node measure, int *count, int *unit) const;
     void hideParts(pugi::xml_node root) const;
     double beatOf(pugi::xml_node measure, pugi::xml_node control) const;
+    void addTablature(pugi::xml_node root) const;
+    static void clearTablature(pugi::xml_node root);
+    int midiOf(pugi::xml_node note) const;
+    void setMidi(pugi::xml_node note, int midi);
     // The chord symbols shown in a measure, by beat: from the staves shown
     // first, top down, then from the top hidden staff that has some
     std::vector<std::pair<double, pugi::xml_node>> chordsShown(pugi::xml_node measure) const;
