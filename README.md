@@ -1,6 +1,6 @@
 # reScoreable
 
-A music score editor for the reMarkable Paper Pro and Paper Pro Move, as an
+A music score reader and editor for the reMarkable Paper Pro and Paper Pro Move, as an
 [AppLoad](https://github.com/asivery/rm-appload) app. Write notes with the
 pen, read and edit MuseScore files, export PDFs.
 
