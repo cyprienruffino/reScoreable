@@ -120,7 +120,9 @@ Rectangle {
         }
         const rhythm = s.dur ? (s.dots ? "Dotted " + durationNames[s.dur].toLowerCase() : durationNames[s.dur]) : ""
         let text = ""
-        if (s.kind === "note") {
+        if (s.kind === "note" && s.slash) {
+            text = rhythm + " slash"
+        } else if (s.kind === "note") {
             const accidental = accidentalSigns[s.accid] || accidentalSigns[s.accidGes] || ""
             text = rhythm + (s.inChord ? " chord, " : " note ") + s.pname.toUpperCase() + accidental + s.oct
             if (s.tie) {

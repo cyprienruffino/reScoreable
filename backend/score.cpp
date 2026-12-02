@@ -232,6 +232,26 @@ std::string Score::mei(bool withTablature) const
     return out.str();
 }
 
+std::string Score::playedMei() const
+{
+    pugi::xml_document copy;
+    copy.reset(m_document);
+    // Slashes have no pitch to play
+    for (const pugi::xpath_node &found : copy.select_nodes("//*[local-name()='note'][@head.shape='slash']")) {
+        pugi::xml_node note = found.node();
+        if (std::strcmp(note.parent().name(), "chord") == 0) {
+            continue;
+        }
+        note.set_name("space");
+        for (const char *attribute : { "pname", "oct", "accid", "accid.ges", "head.shape", "stem.visible", "tie" }) {
+            note.remove_attribute(attribute);
+        }
+    }
+    std::ostringstream out;
+    copy.save(out, "", pugi::format_raw, pugi::encoding_utf8);
+    return out.str();
+}
+
 std::string Score::title() const
 {
     const pugi::xpath_node title = m_document.select_node("//*[local-name()='titleStmt']/*[local-name()='title']");
@@ -1461,6 +1481,15 @@ void Score::addTablature(pugi::xml_node root) const
                     }
                     group.attribute("xml:id").set_value((id + "-tab").c_str());
                     self(self, child, group);
+                } else if (name == "note" && isSlash(child)) {
+                    // Slashes leave the strings to the player
+                    pugi::xml_node space = to.append_child("space");
+                    space.append_attribute("xml:id") = (id + "-tab").c_str();
+                    for (const char *attribute : { "dur", "dots" }) {
+                        if (child.attribute(attribute)) {
+                            space.append_attribute(attribute) = child.attribute(attribute).value();
+                        }
+                    }
                 } else if (name == "note" || name == "chord") {
                     pugi::xml_node group = to.append_child("tabGrp");
                     group.append_attribute("xml:id") = (id + "-tab").c_str();
@@ -2497,17 +2526,11 @@ std::string Score::toggleSlur(const std::string &eventId)
     return eventId;
 }
 
-std::string Score::toggleMeasureRepeat(const std::string &eventId)
+// Empties a staff's measure for new content: text on its events goes to
+// its beat; the new, empty first layer
+pugi::xml_node Score::emptyStaffMeasure(pugi::xml_node staff)
 {
-    pugi::xml_node staff = ancestor(byId(sourceId(eventId)), "staff");
     pugi::xml_node measure = ancestor(staff, "measure");
-    pugi::xml_node previous = measure.previous_sibling("measure");
-    if (!staff || !previous) {
-        return ""; // nothing to repeat
-    }
-    snapshot();
-    const bool repeating = bool(staff.child("layer").child("mRpt"));
-    // Text on the staff's events goes to its beat
     for (pugi::xml_node control : measure.children()) {
         const std::string_view name = control.name();
         if (!control.attribute("startid") || (name != "harm" && name != "tempo" && name != "reh" && name != "dir" && name != "dynam")) {
@@ -2527,6 +2550,20 @@ std::string Score::toggleMeasureRepeat(const std::string &eventId)
     pugi::xml_node layer = staff.append_child("layer");
     layer.append_attribute("xml:id") = newId().c_str();
     layer.append_attribute("n") = 1;
+    return layer;
+}
+
+std::string Score::toggleMeasureRepeat(const std::string &eventId)
+{
+    pugi::xml_node staff = ancestor(byId(sourceId(eventId)), "staff");
+    pugi::xml_node measure = ancestor(staff, "measure");
+    pugi::xml_node previous = measure.previous_sibling("measure");
+    if (!staff || !previous) {
+        return ""; // nothing to repeat
+    }
+    snapshot();
+    const bool repeating = bool(staff.child("layer").child("mRpt"));
+    pugi::xml_node layer = emptyStaffMeasure(staff);
     pugi::xml_node event = layer.append_child(repeating ? "mRest" : "mRpt");
     event.append_attribute("xml:id") = newId().c_str();
     if (!repeating) {
@@ -2534,6 +2571,55 @@ std::string Score::toggleMeasureRepeat(const std::string &eventId)
     }
     beamAll(); // drops slurs and ties into what was there
     return event.attribute("xml:id").value();
+}
+
+bool Score::isSlash(pugi::xml_node note)
+{
+    return std::string_view(note.attribute("head.shape").value()) == "slash";
+}
+
+std::string Score::toggleSlashes(const std::string &eventId)
+{
+    pugi::xml_node staff = ancestor(byId(sourceId(eventId)), "staff");
+    pugi::xml_node measure = ancestor(staff, "measure");
+    if (!staff) {
+        return "";
+    }
+    bool slashes = true, any = false;
+    for (const Event &event : events(staff.child("layer"), true)) {
+        any = true;
+        slashes = slashes && std::strcmp(event.node.name(), "note") == 0 && isSlash(event.node);
+    }
+    slashes = slashes && any;
+    snapshot();
+    pugi::xml_node layer = emptyStaffMeasure(staff);
+    if (slashes) {
+        pugi::xml_node rest = layer.append_child("mRest");
+        rest.append_attribute("xml:id") = newId().c_str();
+        return rest.attribute("xml:id").value();
+    }
+    // A slash a beat, on the middle line: dotted quarters in 6/8, 9/8, 12/8
+    int count = 4, unit = 4;
+    meterOf(measure, &count, &unit);
+    const bool compound = unit == 8 && count % 3 == 0 && count > 3;
+    const int beats = compound ? count / 3 : count;
+    std::string first;
+    for (int i = 0; i < beats; i++) {
+        pugi::xml_node note = layer.append_child("note");
+        note.append_attribute("xml:id") = newId().c_str();
+        note.append_attribute("dur") = compound ? 4 : unit;
+        if (compound) {
+            note.append_attribute("dots") = 1;
+        }
+        setPitch(note, topLineStep(staff) - 4);
+        note.append_attribute("head.shape") = "slash";
+        note.append_attribute("stem.visible") = "false";
+        if (first.empty()) {
+            first = note.attribute("xml:id").value();
+        }
+    }
+    beamAll();
+    return first;
 }
 
 std::string Score::toggleTriplet(const std::string &eventId)
@@ -2787,7 +2873,8 @@ std::string Score::describe(const std::string &id) const
     if (std::strcmp(node.name(), "note") == 0) {
         out << R"(,"pname":")" << node.attribute("pname").value() << R"(","oct":)" << node.attribute("oct").as_int()
             << R"(,"accid":")" << node.attribute("accid").value() << R"(","accidGes":")" << node.attribute("accid.ges").value()
-            << R"(","tie":")" << node.attribute("tie").value() << R"(","inChord":)" << (rhythm != node ? "true" : "false");
+            << R"(","tie":")" << node.attribute("tie").value() << R"(","inChord":)" << (rhythm != node ? "true" : "false")
+            << R"(,"slash":)" << (isSlash(node) ? "true" : "false");
         std::string lyric;
         for (char c : lyricOf(id)) {
             if (c == '"' || c == '\\') {

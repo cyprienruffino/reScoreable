@@ -35,6 +35,8 @@ public:
     // The score as MEI; with its tablature staves filled in for other apps,
     // or without (for MIDI, where they would sound twice)
     std::string mei(bool withTablature = true) const;
+    // For playing (MIDI): without tablature or slashes
+    std::string playedMei() const;
     std::string title() const;
     std::string composer() const;
     int keyFifths() const;
@@ -92,6 +94,10 @@ public:
     // measure repeat, %), or back to a measure rest. Chord symbols and other
     // text stay at their beats.
     std::string toggleMeasureRepeat(const std::string &eventId);
+    // The event's staff, in its measure: slashes, one a beat, under the
+    // chord symbols (rhythm left to the player), or back to a measure rest
+    std::string toggleSlashes(const std::string &eventId);
+    static bool isSlash(pugi::xml_node note);
     // A chord symbol ("Cmaj7", "F#m7b5/E") on the event, or "" to remove it
     std::string setChordSymbol(const std::string &eventId, const std::string &symbol);
     // The lyric syllable under a note (verse 1), "" to remove it; a trailing
@@ -188,6 +194,7 @@ private:
     void meterOf(pugi::xml_node measure, int *count, int *unit) const;
     void hideParts(pugi::xml_node root) const;
     void joinRests(pugi::xml_node root) const;
+    pugi::xml_node emptyStaffMeasure(pugi::xml_node staff);
     double beatOf(pugi::xml_node measure, pugi::xml_node control) const;
     void addTablature(pugi::xml_node root) const;
     static void clearTablature(pugi::xml_node root);

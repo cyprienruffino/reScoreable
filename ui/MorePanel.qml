@@ -89,6 +89,7 @@ Rectangle {
                 enabled: panel.hasEvent && panel.canPaste
                 onClicked: panel.command("pasteMeasure", {})
             }
+            Chip { text: "//// slashes"; enabled: panel.hasEvent; checked: !!panel.selection.slash; onClicked: panel.command("slashes", {}) }
             Chip { text: "% same again"; enabled: panel.hasEvent; checked: panel.selection.kind === "mRpt"; onClicked: panel.command("measureRepeat", {}) }
         }
         Flow {

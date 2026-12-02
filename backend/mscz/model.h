@@ -68,6 +68,7 @@ struct Note {
     bool cautionary = false;
     std::string tieTo; // id of the note this one is tied to
     bool tieEnd = false;
+    bool slash = false; // a slash notehead (rhythm only)
     int string = 0; // tablature: 1 the top string, 0 none
     int fret = -1;
     int midi() const;
@@ -100,6 +101,7 @@ struct Event {
     bool beamBreak = false; // from MuseScore BeamMode "no"/"begin"
     bool beamStart = false;
     bool repeat = false; // MRest: the previous measure again (%)
+    bool noStem = false;
     bool isChordRest() const { return kind == Chord || kind == Rest || kind == MRest || kind == Space; }
 };
 

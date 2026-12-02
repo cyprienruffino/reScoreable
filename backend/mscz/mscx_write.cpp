@@ -470,6 +470,7 @@ struct Writer {
         if (ev.dots) add(e, "dots", ev.dots);
         add(e, "durationType", durationType(ev.grace ? (ev.dur >= 8 ? ev.dur : 8) : ev.dur));
         if (ev.kind != Event::Chord) return;
+        if (ev.noStem) add(e, "noStem", 1);
         if (ev.grace == 'u') add(e, "acciaccatura");
         if (ev.grace == 'a') add(e, "appoggiatura");
         for (const Lyric &l : ev.lyrics) {
@@ -545,6 +546,10 @@ struct Writer {
             }
             add(ne, "pitch", n.midi());
             add(ne, "tpc", n.tpc());
+            if (n.slash) {
+                add(ne, "head", "slash");
+                add(ne, "play", 0);
+            }
             if (n.string > 0 && n.fret >= 0) {
                 add(ne, "fret", n.fret);
                 add(ne, "string", n.string - 1); // MuseScore's top string is 0

@@ -493,6 +493,8 @@ public:
         } else if (action == "text") {
             selected = m_score.setText(id, command.value("kind").toString().toStdString(),
                 command.value("text").toString().trimmed().toStdString());
+        } else if (action == "slashes") {
+            selected = m_score.toggleSlashes(id);
         } else if (action == "measureRepeat") {
             selected = m_score.toggleMeasureRepeat(id);
         } else if (action == "triplet") {
@@ -614,7 +616,7 @@ private:
         } else if (format == "mei") {
             data = QByteArray::fromStdString(mei);
         } else if (format == "mid") {
-            data = m_engraver.midi(m_score.mei(false)); // tab notes would sound twice
+            data = m_engraver.midi(m_score.playedMei()); // no tab notes sounding twice, no slashes
         } else if (format == "musicxml") {
             std::string warnings;
             data = QByteArray::fromStdString(mscz::meiToMusicXml(mei, &warnings));

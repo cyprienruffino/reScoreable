@@ -465,6 +465,19 @@ int main()
         const std::string excerpt = rests.excerpt(measures[1], measures[6]);
         check(countText(excerpt, R"(num="5")") == 1, "in excerpts too", excerpt);
     }
+    // Slashes: a beat each, on the middle line, no stems
+    {
+        Score slashes;
+        NewScoreOptions o;
+        o.instrument = "bass-tab";
+        slashes.create(o);
+        const std::string first = slashes.toggleSlashes(slashes.firstEvent());
+        check(slashes.describe(first).find(R"("slash":true)") != std::string::npos && slashes.describe(first).find(R"("dur":4)") != std::string::npos, "a slash a beat", slashes.describe(first));
+        const std::string engraved = slashes.engravingMei();
+        check(countText(engraved, R"(head.shape="slash")") == 4 && countText(engraved, "<tabGrp") == 0 && engraves(engraved), "four, and none in the tablature", engraved);
+        check(countText(slashes.playedMei(), R"(head.shape="slash")") == 0, "not played");
+        check(slashes.describe(slashes.toggleSlashes(first)).find(R"("kind":"mRest")") != std::string::npos, "toggled off: a measure rest");
+    }
     // Measure repeats (%): the staff's measure is the previous one again
     {
         Score repeats;

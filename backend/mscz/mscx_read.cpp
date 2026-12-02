@@ -493,6 +493,8 @@ struct Reader {
                         if (bm == "begin") ev.beamStart = true;
                     } else if (cn == "Note") {
                         readNote(c, &ev, mi, s, v, tick, int(ev.notes.size()));
+                    } else if (cn == "noStem") {
+                        ev.noStem = c.text().as_int() != 0;
                     } else if (cn == "TremoloSingleChord" || cn == "Tremolo" || cn == "TremoloTwoChord") {
                         w->add("tremolos dropped");
                     } else if (cn == "Arpeggio" || cn == "ChordLine" || cn == "Ornament" || cn == "Glissando") {
@@ -742,6 +744,7 @@ struct Reader {
             }
         }
         // On a string (MuseScore counts from 0, the top one) and fret
+        n.slash = txt(ne, "head") == "slash" || txt(ne, "headGroup") == "slash";
         if (ne.child("fret") && ne.child("string")) {
             n.string = ne.child("string").text().as_int() + 1;
             n.fret = ne.child("fret").text().as_int();

@@ -175,6 +175,7 @@ struct Writer {
         if (!note.tieTo.empty() && note.tieEnd) n.append_attribute("tie") = "m";
         else if (!note.tieTo.empty()) n.append_attribute("tie") = "i";
         else if (note.tieEnd) n.append_attribute("tie") = "t";
+        if (note.slash) n.append_attribute("head.shape") = "slash";
         if (note.string > 0 && note.fret >= 0) {
             n.append_attribute("tab.course") = note.string;
             n.append_attribute("tab.fret") = note.fret;
@@ -239,6 +240,7 @@ struct Writer {
             if (ev.dots) c.append_attribute("dots") = ev.dots;
             if (ev.grace) c.append_attribute("grace") = ev.grace == 'u' ? "unacc" : "acc";
             writeNote(c, ev.notes[0], memory, false);
+            if (ev.noStem) c.append_attribute("stem.visible") = "false";
             for (const std::string &a : ev.artics) c.append_child("artic").append_attribute("artic") = a.c_str();
             writeLyrics(c, ev);
         } else {

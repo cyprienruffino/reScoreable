@@ -26,6 +26,13 @@ static int failures = 0;
         }                                                                                                                      \
     } while (0)
 
+static size_t countText(const std::string &text, const std::string &part)
+{
+    size_t count = 0;
+    for (size_t at = text.find(part); at != std::string::npos; at = text.find(part, at + part.size())) count++;
+    return count;
+}
+
 static std::string readFile(const std::string &path)
 {
     std::ifstream f(path, std::ios::binary);
@@ -280,10 +287,14 @@ static void tablatureTests(const std::string &root)
     // Its second measure is the first again (%), on both staves
     CHECK(mscx.find("<measureRepeatCount>1</measureRepeatCount>") != std::string::npos && mscx.find("<MeasureRepeat>") != std::string::npos, "a MuseScore measure repeat");
     CHECK(back.find("<mRpt") != std::string::npos, "reads back as a measure repeat");
+    // Its third measure is slashes
+    CHECK(mscx.find("<head>slash</head>") != std::string::npos && mscx.find("<noStem>1</noStem>") != std::string::npos, "MuseScore slashes");
+    CHECK(countText(back, R"(head.shape="slash")") == 4 && countText(back, R"(stem.visible="false")") == 4, "read back as slashes");
     const std::string xml = meiToMusicXml(mei, &warnings);
     CHECK(xml.find("<sign>TAB</sign>") != std::string::npos && xml.find("<staff-tuning line=\"1\">") != std::string::npos, "a MusicXML tablature part");
     CHECK(xml.find("<string>2</string>") != std::string::npos && xml.find("<fret>10</fret>") != std::string::npos, "with strings and frets");
     CHECK(xml.find(R"(<measure-repeat type="start">1</measure-repeat>)") != std::string::npos, "a MusicXML measure repeat");
+    CHECK(xml.find("<notehead>slash</notehead>") != std::string::npos && xml.find("<stem>none</stem>") != std::string::npos, "MusicXML slashes");
     // Without the staff above: the tablature's notes become one
     std::string alone = mscx;
     const size_t part = alone.find("<Part id=\"1\">");

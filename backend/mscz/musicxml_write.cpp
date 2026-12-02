@@ -536,6 +536,12 @@ private:
                 add(modification, "actual-notes", actual);
                 add(modification, "normal-notes", normal);
             }
+            if (e.kind == Event::Chord && e.noStem) {
+                add(note, "stem", "none");
+            }
+            if (n && n->slash) {
+                add(note, "notehead", "slash");
+            }
             pugi::xml_node notations;
             auto notationsNode = [&] {
                 if (!notations) {

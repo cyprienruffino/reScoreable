@@ -22,7 +22,7 @@ MIDI.
   marcato, fermata, slurs, triplets, chord symbols (built from root, quality
   and bass), lyrics (typed syllable by syllable), tempo, text, dynamics;
   inserting, deleting, copying and pasting measures (Copy, then Copy to
-  here for several); measure repeats (%,
+  here for several); slashes (a beat each, for chord charts); measure repeats (%,
   shown in the chord grid too); repeat, double and final
   barlines; the staff's clef, the key, and transposing the whole score.
 - **Any clef**: treble, bass, piano (grand staff), treble 8vb, bass 8vb,

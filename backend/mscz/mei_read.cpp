@@ -344,6 +344,7 @@ struct Reader {
             note->alter = note->alter > 0 ? 2 : -2;
         }
         *tie = attr(n, "tie");
+        note->slash = attr(n, "head.shape") == "slash";
         note->string = n.attribute("tab.course").as_int(0);
         note->fret = n.attribute("tab.fret").as_int(-1);
     }
@@ -440,6 +441,7 @@ struct Reader {
                 readNoteAttrs(n, &note, &tie);
                 if (note.id.empty()) note.id = newId("n");
                 if (!tie.empty()) tieAttrs.push_back({note.id, tie});
+                ev.noStem = attr(n, "stem.visible") == "false";
                 ev.notes.push_back(note);
                 readEventChildren(n, &ev);
                 layer->events.push_back(ev);

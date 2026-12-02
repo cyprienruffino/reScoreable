@@ -45,8 +45,7 @@
             </measure>
             <measure n="3" xml:id="e51">
               <staff n="1" xml:id="e61">
-                <layer n="1" xml:id="e71">
-                  <mRest xml:id="e81" />
+                <layer n="1" xml:id="e71"><note xml:id="sl0" dur="4" pname="d" oct="2" head.shape="slash" stem.visible="false"/><note xml:id="sl1" dur="4" pname="d" oct="2" head.shape="slash" stem.visible="false"/><note xml:id="sl2" dur="4" pname="d" oct="2" head.shape="slash" stem.visible="false"/><note xml:id="sl3" dur="4" pname="d" oct="2" head.shape="slash" stem.visible="false"/>
                 </layer>
               </staff>
               <staff xml:id="e61-tab" n="2">
