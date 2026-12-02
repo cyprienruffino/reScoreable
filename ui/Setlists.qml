@@ -36,8 +36,9 @@ Rectangle {
         changed(list)
     }
 
-    // Keeps taps from reaching the score list behind
-    MouseArea { anchors.fill: parent }
+    // Keeps taps from reaching the score list behind; not on the top edge,
+    // where a swipe down opens AppLoad's menu
+    MouseArea { anchors { fill: parent; topMargin: 12 } }
 
     Column {
         anchors { fill: parent; margins: 40 }

@@ -179,7 +179,8 @@ Rectangle {
         anchors.fill: parent
         visible: false
         color: "white"
-        MouseArea { anchors.fill: parent }
+        // Not on the top edge, where a swipe down opens AppLoad's menu
+        MouseArea { anchors { fill: parent; topMargin: 12 } }
         Column {
             anchors { fill: parent; margins: 40 }
             spacing: 20

@@ -113,8 +113,9 @@ Rectangle {
         onTriggered: grid.flush()
     }
 
-    // Keeps taps from reaching the score behind
-    MouseArea { anchors.fill: parent }
+    // Keeps taps from reaching the score behind; not on the top edge, where
+    // a swipe down opens AppLoad's menu
+    MouseArea { anchors { fill: parent; topMargin: 12 } }
 
     Item {
         id: header
@@ -272,7 +273,7 @@ Rectangle {
     // of the boxes, which take the finger, and passive, so taps still reach
     // them
     Item {
-        anchors.fill: parent
+        anchors { fill: parent; topMargin: 12 }
         z: 10
         PointHandler {
             acceptedDevices: PointerDevice.TouchScreen

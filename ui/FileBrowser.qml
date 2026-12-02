@@ -28,7 +28,8 @@ Rectangle {
         page = 0
     }
 
-    MouseArea { anchors.fill: parent }
+    // Not on the top edge, where a swipe down opens AppLoad's menu
+    MouseArea { anchors { fill: parent; topMargin: 12 } }
 
     Column {
         anchors { fill: parent; margins: 40 }
