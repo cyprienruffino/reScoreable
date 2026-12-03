@@ -20,10 +20,15 @@ Rectangle {
     signal command(string action, var args)
     signal exportPdf()
 
+    // Its size, in percent: smaller boxes and text fit more rows on a page
+    property int size: 100
+    signal resize(int size)
+    readonly property real s: size / 100
     readonly property int columns: 4
     readonly property real boxWidth: (width - 48) / columns
-    readonly property real boxHeight: Math.round(boxWidth * 0.62)
-    readonly property real rowHeight: boxHeight + 44 // room for rehearsal marks
+    readonly property real boxHeight: Math.round(boxWidth * 0.62 * s)
+    readonly property real markRoom: Math.round(40 * s) // above a row, for rehearsal marks
+    readonly property real rowHeight: boxHeight + markRoom + 4
     readonly property int rowsPerPage: Math.max(1, Math.floor((body.height - 16) / rowHeight))
     readonly property int pages: Math.max(1, Math.ceil(measures.length / (columns * rowsPerPage)))
     property int page: 1
@@ -46,7 +51,7 @@ Rectangle {
         if (index >= measures.length) {
             return null
         }
-        return { measure: measures[index], x: 24 + column * boxWidth, y: 16 + 40 + row * rowHeight }
+        return { measure: measures[index], x: 24 + column * boxWidth, y: 16 + markRoom + row * rowHeight }
     }
 
     // A pen stroke in the body's coordinates: a tap opens the box's chords,
@@ -133,6 +138,9 @@ Rectangle {
             id: controls
             anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
             spacing: 8
+            // Smaller or larger boxes
+            PaletteButton { width: 56; height: 76; text: "−"; enabled: grid.size > 55; onClicked: grid.resize(Math.max(55, grid.size - 15)) }
+            PaletteButton { width: 56; height: 76; text: "+"; enabled: grid.size < 100; onClicked: grid.resize(Math.min(100, grid.size + 15)) }
             PaletteButton { width: 56; height: 76; text: "‹"; enabled: grid.page > 1; onClicked: grid.page-- }
             Text {
                 width: 70; height: 76
@@ -160,7 +168,7 @@ Rectangle {
                 required property int index
                 readonly property var chords: modelData.chords || []
                 x: 24 + (index % grid.columns) * grid.boxWidth
-                y: 16 + 40 + Math.floor(index / grid.columns) * grid.rowHeight
+                y: 16 + grid.markRoom + Math.floor(index / grid.columns) * grid.rowHeight
                 width: grid.boxWidth
                 height: grid.boxHeight
 
@@ -170,9 +178,9 @@ Rectangle {
                 Column {
                     visible: cell.modelData.left === "rptstart"
                     anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
-                    spacing: 22
-                    Rectangle { width: 10; height: 10; radius: 5; color: "black" }
-                    Rectangle { width: 10; height: 10; radius: 5; color: "black" }
+                    spacing: Math.round(22 * grid.s)
+                    Rectangle { width: Math.round(10 * grid.s); height: width; radius: width / 2; color: "black" }
+                    Rectangle { width: Math.round(10 * grid.s); height: width; radius: width / 2; color: "black" }
                 }
                 Rectangle {
                     visible: ["rptend", "end"].indexOf(cell.modelData.right) >= 0
@@ -181,9 +189,9 @@ Rectangle {
                 Column {
                     visible: cell.modelData.right === "rptend"
                     anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
-                    spacing: 22
-                    Rectangle { width: 10; height: 10; radius: 5; color: "black" }
-                    Rectangle { width: 10; height: 10; radius: 5; color: "black" }
+                    spacing: Math.round(22 * grid.s)
+                    Rectangle { width: Math.round(10 * grid.s); height: width; radius: width / 2; color: "black" }
+                    Rectangle { width: Math.round(10 * grid.s); height: width; radius: width / 2; color: "black" }
                 }
                 Rectangle {
                     visible: cell.modelData.right === "dbl"
@@ -193,14 +201,14 @@ Rectangle {
                 Text {
                     anchors { left: parent.left; leftMargin: 8; top: parent.top; topMargin: 4 }
                     text: cell.modelData.n
-                    font.pixelSize: 16
+                    font.pixelSize: Math.max(11, Math.round(16 * grid.s))
                     color: "#555"
                 }
                 Rectangle {
                     visible: !!cell.modelData.rehearsal
                     anchors { left: parent.left; bottom: parent.top; bottomMargin: 4 }
-                    width: 36; height: 34; border.width: 2
-                    Text { anchors.centerIn: parent; text: cell.modelData.rehearsal || ""; font.pixelSize: 24; font.bold: true }
+                    width: Math.round(36 * grid.s); height: Math.round(34 * grid.s); border.width: 2
+                    Text { anchors.centerIn: parent; text: cell.modelData.rehearsal || ""; font.pixelSize: Math.round(24 * grid.s); font.bold: true }
                 }
 
                 // The chords: one in the middle, two split by a diagonal,
@@ -222,7 +230,7 @@ Rectangle {
                     anchors.centerIn: parent
                     visible: !!cell.modelData.repeat && cell.chords.length === 0
                     text: "%"
-                    font.pixelSize: 40
+                    font.pixelSize: Math.round(40 * grid.s)
                     font.bold: true
                 }
                 Repeater {
@@ -237,10 +245,10 @@ Rectangle {
                         width: count === 1 ? cell.width - 16 : count === 2 ? cell.width / 2 : slice
                         height: count === 2 ? cell.height / 2 - 8 : cell.height
                         text: modelData.text
-                        font.pixelSize: count <= 2 ? 34 : count === 3 ? 26 : 22
+                        font.pixelSize: Math.round((count <= 2 ? 34 : count === 3 ? 26 : 22) * grid.s)
                         font.bold: true
                         fontSizeMode: Text.HorizontalFit
-                        minimumPixelSize: 16
+                        minimumPixelSize: 12
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }

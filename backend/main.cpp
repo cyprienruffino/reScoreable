@@ -560,6 +560,11 @@ public:
                 m_page = page;
             }
             edited = false;
+        } else if (action == "gridScale") {
+            // The chord grid's size, kept for every score
+            m_settings["gridScale"] = std::clamp(command.value("size").toInt(100), 40, 100);
+            writeFile(settingsPath(), QJsonDocument(m_settings).toJson());
+            edited = false;
         } else if (action == "zoom") {
             m_engraver.setScale(command.value("scale").toInt(100));
             m_settings["scale"] = m_engraver.scale();
@@ -1147,7 +1152,7 @@ private:
         const QJsonObject selection = QJsonDocument::fromJson(QByteArray::fromStdString(m_score.describe(m_selected))).object();
         m_appload.send(MSG_STATE, json({ { "title", QString::fromStdString(m_score.title()) },
             { "composer", QString::fromStdString(m_score.composer()) },
-            { "fifths", m_score.keyFifths() }, { "scale", m_engraver.scale() },
+            { "fifths", m_score.keyFifths() }, { "scale", m_engraver.scale() }, { "gridScale", m_settings.value("gridScale").toInt(100) },
             { "path", m_path }, { "page", m_page }, { "pages", pages },
             { "image", imagePath }, { "layout", layoutPath },
             { "selected", QString::fromStdString(m_selected) }, { "selection", selection },

@@ -43,7 +43,8 @@ MIDI.
   the pen: `C|G` for two in a measure, `C/G` (or C over a line over G) for a
   bass, or a diagonal across the box with a chord in each half; Δ, ø and °
   are read too. The eraser empties a box; a tap opens it in the chord panel,
-  beat by beat. They're the score's own chords. Exports to PDF.
+  beat by beat. They're the score's own chords. − and + make the boxes
+  smaller (down to 55%, more rows a page) or larger. Exports to PDF.
 - **Parts**: show only some staves, with or without the chord symbols (in
   ⋯): to read and edit the bass line alone, say, and export it as its own
   PDF. The score keeps everything; it's only hidden. **Rests joined** shows

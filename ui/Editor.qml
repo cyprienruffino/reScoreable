@@ -667,6 +667,8 @@ Rectangle {
         title: editor.state.title || ""
         canUndo: !!editor.state.canUndo
         canRedo: !!editor.state.canRedo
+        size: editor.state.gridScale || 100
+        onResize: size => editor.command("gridScale", { size: size })
         onBack: { chords.visible = false; editor.gridShown = false }
         onEdit: measure => chords.openMeasure(measure)
         onCommand: (action, args) => editor.command(action, args)
