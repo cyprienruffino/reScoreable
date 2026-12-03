@@ -51,6 +51,7 @@ Rectangle {
             Chip { text: "MusicXML"; onClicked: { panel.visible = false; panel.file("musicxml") } }
             Chip { text: "MEI"; onClicked: { panel.visible = false; panel.file("mei") } }
             Chip { text: "MIDI"; onClicked: { panel.visible = false; panel.file("mid") } }
+            Chip { text: "iReal Pro"; onClicked: { panel.visible = false; panel.file("html") } }
         }
         Row {
             width: parent.width
@@ -67,7 +68,7 @@ Rectangle {
         }
         Text {
             width: parent.width
-            text: "The whole score, all its staves. Share over Wi-Fi (in the score list) also downloads MuseScore, MusicXML and MEI files."
+            text: "The whole score, all its staves; iReal Pro gets its chord grid. Share over Wi-Fi (in the score list) also downloads MuseScore, MusicXML, MEI and iReal Pro files."
             wrapMode: Text.Wrap
             font.pixelSize: 22
             color: "#555"

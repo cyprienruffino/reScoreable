@@ -216,6 +216,7 @@ Rectangle {
     TextPanel {
         id: folderName
         z: 6
+        removable: false
         anchors { left: parent.left; right: parent.right }
         y: scores.height - Math.max(Qt.inputMethod.keyboardRectangle.height, 450) - height
         height: 280

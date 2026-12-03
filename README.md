@@ -60,12 +60,15 @@ MIDI.
 - **Files**: scores are [MEI](https://music-encoding.org) files, saved after
   every edit in `~/.local/share/score/scores`. **Open…** imports MEI,
   MusicXML and MuseScore files (`.mscz`, `.mscx`, MuseScore 1 to 4) from the
-  tablet. **Export** writes the score as a PDF on A4 into My files (the
-  staves shown, or the chord grid), or as a MuseScore, MusicXML, MEI or MIDI
-  file into a folder of the tablet. **Share over Wi-Fi** (in the score list)
-  serves a page on the local network, at `http://<the tablet's address>:8080`,
-  for downloading scores as MEI, MuseScore or MusicXML, and adding MEI,
-  MusicXML or MuseScore files.
+  tablet, and iReal Pro charts (the HTML files iReal Pro exports, a score per
+  chart: slashes under the chords, with sections, repeats, endings, % and
+  D.S./D.C. directions). **Export** writes the score as a PDF on A4 into My
+  files (the staves shown, or the chord grid), or as a MuseScore, MusicXML,
+  MEI or MIDI file into a folder of the tablet, or its chord grid as an iReal
+  Pro chart. **Share over Wi-Fi** (in the score list) serves a page on the
+  local network, at `http://<the tablet's address>:8080`, for downloading
+  scores as MEI, MuseScore, MusicXML or iReal Pro, and adding MEI, MusicXML,
+  MuseScore or iReal Pro files.
 
 Engraving is [Verovio](https://www.verovio.org)'s, drawn with the tablet's
 own Qt; the MuseScore converter is `backend/mscz` (see its README for what

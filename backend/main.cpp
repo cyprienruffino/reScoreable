@@ -15,6 +15,7 @@
 #include "handwriting/chordreader.h"
 #include "handwriting/glyphnet.h"
 #include "ink.h"
+#include "ireal.h"
 #include "pen_strokes.h"
 #include "pentool.h"
 #include "mscz/mscz.h"
@@ -163,6 +164,19 @@ public:
                 }
                 return mei;
             } });
+        // iReal Pro charts, to download (uploads are read by the page itself)
+        m_share.addConverter({ QStringLiteral("html"), QStringLiteral("iReal Pro"),
+            [](const std::string &mei, QString *error) {
+                Score score;
+                std::string message;
+                if (!score.load(mei, &message)) {
+                    *error = QString::fromStdString(message);
+                    return QByteArray();
+                }
+                return QByteArray::fromStdString(ireal::htmlOf({ ireal::songOf(score.title(), score.composer(), score.keyFifths(),
+                    score.chordGrid()) }));
+            },
+            nullptr });
         // MusicXML, to download (uploads go through Verovio)
         m_share.addConverter({ QStringLiteral("musicxml"), QStringLiteral("MusicXML"),
             [](const std::string &mei, QString *error) {
@@ -707,6 +721,10 @@ private:
             std::string warnings;
             data = QByteArray::fromStdString(mscz::meiToMusicXml(mei, &warnings));
             message = QString::fromStdString(warnings);
+        } else if (format == "html") {
+            // An iReal Pro chart: the chord grid
+            data = QByteArray::fromStdString(ireal::htmlOf({ ireal::songOf(m_score.title(), m_score.composer(), m_score.keyFifths(),
+                m_score.chordGrid()) }));
         }
         if (data.isEmpty()) {
             sendError(QStringLiteral("Couldn't export as %1 %2").arg(format, message));

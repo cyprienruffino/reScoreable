@@ -1,5 +1,7 @@
 #include "share.h"
 
+#include "ireal.h"
+
 #include "toolkit.h"
 
 #include <QDateTime>
@@ -111,13 +113,13 @@ struct ShareServer::State {
         if (entries.isEmpty()) {
             html += "<tr><td>No scores yet</td></tr>";
         }
-        QString accepted = ".mei,.musicxml,.xml,.mxl";
+        QString accepted = ".mei,.musicxml,.xml,.mxl,.html,.htm,.txt";
         for (const Converter &converter : converters) {
             if (converter.toMei) {
                 accepted += ",." + converter.extension;
             }
         }
-        html += "</table><h2>Add scores</h2><p>MEI, MusicXML";
+        html += "</table><h2>Add scores</h2><p>MEI, MusicXML, iReal Pro (its HTML exports)";
         for (const Converter &converter : converters) {
             if (converter.toMei) {
                 html += ", " + htmlEscape(converter.label);
@@ -136,6 +138,26 @@ struct ShareServer::State {
         const QFileInfo info(filename);
         const QString extension = info.suffix().toLower();
         const QString base = info.completeBaseName();
+        // iReal Pro charts: a score each
+        if (extension == "html" || extension == "htm" || extension == "txt") {
+            std::string error;
+            const std::vector<ireal::Song> songs = ireal::parse(contents.toStdString(), &error);
+            if (songs.empty()) {
+                return filename + ": " + QString::fromStdString(error);
+            }
+            QDir().mkpath(scoresDir);
+            for (const ireal::Song &song : songs) {
+                QFile file(uniquePath(scoresDir, QString::fromStdString(song.title.empty() ? "Untitled" : song.title), "mei"));
+                if (!file.open(QIODevice::WriteOnly) || file.write(QByteArray::fromStdString(ireal::meiOf(song))) < 0) {
+                    return filename + ": couldn't save " + QString::fromStdString(song.title);
+                }
+                if (savedPath && savedPath->isEmpty()) {
+                    *savedPath = file.fileName();
+                }
+            }
+            return filename + ": added " + (songs.size() == 1 ? QString::fromStdString(songs[0].title)
+                                                              : QString::number(songs.size()) + " iReal Pro charts");
+        }
         QString error;
         std::string mei;
         if (extension == "mei") {
@@ -279,7 +301,7 @@ QString ShareServer::importFile(const QString &path, QString *savedPath)
 
 QStringList ShareServer::importableExtensions() const
 {
-    QStringList extensions { "mei", "musicxml", "xml", "mxl" };
+    QStringList extensions { "mei", "musicxml", "xml", "mxl", "html", "htm", "txt" };
     for (const Converter &converter : m_state->converters) {
         if (converter.toMei) {
             extensions << converter.extension;

@@ -1065,14 +1065,19 @@ std::string Score::chordGrid() const
         meterOf(measure, &count, &unit);
         // The beats it holds: a pickup or free measure, as long as its content
         const int beats = std::max(1, int(std::lround(double(measureLength(measure)) * unit / WHOLE)));
-        std::string rehearsal;
+        std::string rehearsal, text;
         for (pugi::xml_node reh : measure.children("reh")) {
             rehearsal = reh.text().get();
         }
+        // Its text, such as an ending's number
+        for (pugi::xml_node dir : measure.children("dir")) {
+            text += (text.empty() ? "" : " ") + std::string(dir.text().get());
+        }
         out << (first ? "" : ",") << R"({"id":")" << measure.attribute("xml:id").value() << R"(","n":")"
-            << escaped(measure.attribute("n").value()) << R"(","beats":)" << beats << R"(,"left":")"
+            << escaped(measure.attribute("n").value()) << R"(","beats":)" << beats << R"(,"unit":)" << unit
+            << R"(,"marks":")" << stageMarksOf(measure) << R"(","left":")"
             << measure.attribute("left").value() << R"(","right":")" << measure.attribute("right").value()
-            << R"(","rehearsal":")" << escaped(rehearsal) << R"(","chords":[)";
+            << R"(","rehearsal":")" << escaped(rehearsal) << R"(","text":")" << escaped(text) << R"(","chords":[)";
         bool firstChord = true;
         for (const auto &[beat, harm] : chordsShown(measure)) {
             out << (firstChord ? "" : ",") << R"({"beat":)" << number(beat) << R"(,"text":")" << escaped(harm.text().get()) << R"("})";

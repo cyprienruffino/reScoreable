@@ -68,7 +68,7 @@ add_subdirectory(backend/mscz) # MuseScore import/export, the `mscz` library
 
 # The backend, started by AppLoad as backend/entry
 add_executable(entry backend/main.cpp backend/engraver.cpp backend/ink.cpp backend/score.cpp backend/share.cpp
-    backend/handwriting/chordreader.cpp backend/handwriting/glyphnet.cpp)
+    backend/ireal.cpp backend/handwriting/chordreader.cpp backend/handwriting/glyphnet.cpp)
 target_include_directories(entry PRIVATE backend)
 target_link_libraries(entry PRIVATE verovio mscz Qt6::Gui Qt6::Svg Qt6::Network)
 
@@ -102,6 +102,12 @@ if(NOT RM_TABLET)
     target_link_libraries(score_test PRIVATE verovio)
     target_compile_definitions(score_test PRIVATE VEROVIO_DATA="${VEROVIO}/data")
     add_test(NAME score COMMAND score_test)
+    # iReal Pro charts; ireal_test <file> prints the charts in a file
+    add_executable(ireal_test tests/ireal_test.cpp backend/ireal.cpp backend/score.cpp)
+    target_include_directories(ireal_test PRIVATE backend)
+    target_link_libraries(ireal_test PRIVATE verovio Qt6::Core)
+    target_compile_definitions(ireal_test PRIVATE VEROVIO_DATA="${VEROVIO}/data")
+    add_test(NAME ireal COMMAND ireal_test)
     add_executable(excerpt_test tests/excerpt_test.cpp backend/engraver.cpp backend/score.cpp)
     target_include_directories(excerpt_test PRIVATE backend)
     target_link_libraries(excerpt_test PRIVATE verovio Qt6::Gui Qt6::Svg)

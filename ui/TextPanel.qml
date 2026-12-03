@@ -10,6 +10,7 @@ Rectangle {
 
     property string kind: "tempo"
     property string label: "Tempo"
+    property bool removable: true // what's typed can be removed
     signal apply(string kind, string text)
 
     function open(kind, label, current) {
@@ -49,7 +50,7 @@ Rectangle {
         Row {
             spacing: 12
             Chip { text: "Cancel"; onClicked: panel.close() }
-            Chip { text: "Remove"; onClicked: { panel.apply(panel.kind, ""); panel.close() } }
+            Chip { text: "Remove"; visible: panel.removable; onClicked: { panel.apply(panel.kind, ""); panel.close() } }
             Chip { text: "Apply"; onClicked: { panel.apply(panel.kind, input.text); panel.close() } }
         }
     }
