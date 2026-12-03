@@ -23,6 +23,7 @@ Rectangle {
     readonly property int msgGrid: 109
     readonly property int msgSaved: 110
     readonly property int msgLibrary: 111
+    readonly property int msgWeb: 112
 
     // AppLoad closes the app when its root item sends this
     signal close()
@@ -165,6 +166,9 @@ Rectangle {
                     toast.show("Saved:\n" + message.path)
                 }
                 break
+            case root.msgWeb:
+                scores.showFetched(message)
+                break
             case root.msgLibrary:
                 scores.showLibrary(message)
                 break
@@ -216,6 +220,8 @@ Rectangle {
         allFolders: root.allFolders
         allFiles: root.allFiles
         libraries: root.libraries
+        onFetchIreal: url => root.command("fetchIreal", { url: url })
+        onAddIreal: index => root.command("addIreal", { index: index })
         onOpenLibrary: path => root.command("library", { path: path, query: "", page: 0 })
         onDeleteLibrary: path => root.command("deleteLibrary", { path: path })
         onSearchLibrary: (path, query, page) => root.command("library", { path: path, query: query, page: page })

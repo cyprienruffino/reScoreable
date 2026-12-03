@@ -65,8 +65,11 @@ MIDI.
   D.S./D.C. directions). A playlist of many charts, like the forums' Jazz
   1460, becomes a **library** at the top of the score list instead: search it
   by title or composer, and tap a chart to open it as a score (kept in a
-  folder named after the library). The Wi-Fi page takes a pasted
-  `irealb://` link too. **Export** writes the score as a PDF on A4 into My
+  folder named after the library). **iReal Pro…** (in the score list) gets
+  them on the tablet over Wi-Fi: iReal Pro's main playlists (Jazz 1460,
+  Brazilian 220, Pop 400, Blues 50, Latin 50, Country 50) in a tap, or the
+  links on any page (a forum thread's address). The Wi-Fi page takes a
+  pasted `irealb://` link too. **Export** writes the score as a PDF on A4 into My
   files (the staves shown, or the chord grid), or as a MuseScore, MusicXML,
   MEI or MIDI file into a folder of the tablet, or its chord grid as an iReal
   Pro chart. **Share over Wi-Fi** (in the score list) serves a page on the

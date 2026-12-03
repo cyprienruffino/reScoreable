@@ -32,6 +32,8 @@ public:
     // Imports a file from the tablet as a score, like an upload: returns what
     // happened, and the new score's path in savedPath (empty on failure)
     QString importFile(const QString &path, QString *savedPath);
+    // The same for a file's contents, such as a page fetched from the web
+    QString importText(const QString &filename, const QByteArray &contents, QString *savedPath);
     QStringList importableExtensions() const;
     // Starts listening; returns the page's address, or "" if it couldn't
     QString start(quint16 port = 8080);

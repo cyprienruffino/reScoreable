@@ -341,6 +341,11 @@ QString ShareServer::importFile(const QString &path, QString *savedPath)
     return m_state->save(QFileInfo(path).fileName(), file.readAll(), savedPath);
 }
 
+QString ShareServer::importText(const QString &filename, const QByteArray &contents, QString *savedPath)
+{
+    return m_state->save(filename, contents, savedPath);
+}
+
 QStringList ShareServer::importableExtensions() const
 {
     QStringList extensions { "mei", "musicxml", "xml", "mxl", "html", "htm", "txt" };

@@ -27,6 +27,10 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QEventLoop>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -37,11 +41,13 @@
 #include <QPdfWriter>
 #include <QRegularExpression>
 
+#include <atomic>
 #include <iostream>
 #include <locale>
 #include <map>
 #include <ranges>
 #include <set>
+#include <thread>
 
 #include <poll.h>
 
@@ -57,6 +63,7 @@ constexpr int MSG_FOLDER = 106; // {path, parent, entries: [{name, path, folder}
 constexpr int MSG_STROKE = 107; // a pen stroke while inking: {eraser, points: [x, y, …]} in screen pixels
 constexpr int MSG_INK = 108;    // the page's ink: {strokes: [[x, y, …]], width} in page pixels
 constexpr int MSG_SAVED = 110;  // a file exported into a folder: {path}
+constexpr int MSG_WEB = 112; // a page fetched for iReal Pro charts: {url, error, playlists: [{index, name, count, added}]}
 constexpr int MSG_LIBRARY = 111; // an iReal Pro library's charts: {path, name, query, page, pages, total, charts: [{index, title, composer, style}]}
 constexpr int MSG_GRID = 109;   // the chord grid: {measures: [{id, n, beats, chords: [{beat, text}], left, right, rehearsal}]}
 
@@ -244,6 +251,36 @@ public:
                 m_folder = command.value("folder").toString();
             }
             sendFiles();
+            return;
+        } else if (action == "fetchIreal") {
+            // A web page with iReal Pro links (by default, iReal Pro's own
+            // main playlists): its playlists, to add one by one
+            fetchIreal(command.value("url").toString());
+            return;
+        } else if (action == "addIreal") {
+            // One of them, or (no index) everything on the page, as Open… would
+            const std::vector<std::string> links = ireal::links(m_fetched.toStdString());
+            const int index = command.value("index").toInt(-1);
+            QString saved;
+            QString result;
+            if (index >= 0 && index < int(links.size())) {
+                const std::string name = ireal::playlistName(links[index]);
+                result = m_share.importText(QString::fromStdString(name.empty() ? "iReal Pro" : name) + ".txt",
+                    QByteArray::fromStdString(links[index]), &saved);
+            } else {
+                result = m_share.importText(QStringLiteral("iReal Pro.html"), m_fetched, &saved);
+            }
+            if (saved.isEmpty()) {
+                sendFetched(m_fetchedUrl, result); // shown in the panel
+                return;
+            }
+            if (saved.startsWith(librariesDir() + "/")) {
+                m_appload.send(MSG_SAVED, json({ { "path", saved }, { "library", true }, { "message", result } }));
+                sendFiles();
+                sendFetched(m_fetchedUrl, {});
+                return;
+            }
+            handleCommand(QJsonObject { { "action", "open" }, { "path", saved } });
             return;
         } else if (action == "library") {
             // Charts of a library, found by title or composer, a page at a time
@@ -699,6 +736,18 @@ public:
     // when it's done, shows it if it differs from the quick one
     void idle()
     {
+        // A page fetched
+        if (m_fetching && m_fetchDone) {
+            m_fetchThread.join();
+            m_fetching = false;
+            if (m_fetchError.isEmpty()) {
+                m_fetched = m_fetchData;
+                m_fetchedUrl = m_fetchUrl;
+            }
+            sendFetched(m_fetchUrl, !m_fetchError.isEmpty() ? m_fetchError
+                    : ireal::links(m_fetched.toStdString()).empty() ? QStringLiteral("No iReal Pro charts on that page")
+                                                                     : QString());
+        }
         if (m_engraver.backgroundFinished()) {
             if (const int page = m_engraver.pageOf(m_selected); page > 0) {
                 m_page = page;
@@ -707,7 +756,8 @@ public:
         }
     }
 
-    bool engraving() const { return m_engraver.engravingInBackground(); }
+    // Work going on beside the commands: the main loop wakes up for it
+    bool engraving() const { return m_engraver.engravingInBackground() || m_fetching; }
 
     // The pen's strokes, while inking: the frontend places them on the page
     int strokesFd() const { return m_strokes.fd(); }
@@ -1159,6 +1209,59 @@ private:
             { "allFolders", allFolders }, { "libraries", libraries }, { "setlists", m_settings.value("setlists").toArray() } }));
     }
 
+    // Fetches a page for its iReal Pro links, in a thread of its own with
+    // an event loop (the main loop isn't Qt's); idle() takes the result
+    void fetchIreal(QString url)
+    {
+        if (m_fetching) {
+            return;
+        }
+        url = url.trimmed();
+        if (url.isEmpty()) {
+            url = QStringLiteral("https://www.irealpro.com/main-playlists");
+        } else if (!url.contains("://")) {
+            url = "https://" + url;
+        }
+        m_fetching = true;
+        m_fetchDone = false;
+        m_fetchUrl = url;
+        m_fetchThread = std::thread([this, url] {
+            QNetworkAccessManager network;
+            QNetworkRequest request { QUrl(url) };
+            request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Mozilla/5.0 (reScoreable)"));
+            request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+            request.setTransferTimeout(60000);
+            QNetworkReply *reply = network.get(request);
+            QEventLoop loop;
+            QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+            loop.exec();
+            m_fetchError = reply->error() == QNetworkReply::NoError
+                ? QString()
+                : QStringLiteral("Couldn't get %1 (is Wi-Fi on?): %2").arg(url, reply->errorString());
+            m_fetchData = reply->readAll();
+            delete reply;
+            m_fetchDone = true;
+        });
+    }
+
+    // The page's links: a playlist each (or a chart), and whether it's
+    // already a library
+    void sendFetched(const QString &url, const QString &error)
+    {
+        QJsonArray playlists;
+        if (error.isEmpty()) {
+            const std::vector<std::string> links = ireal::links(m_fetched.toStdString());
+            for (int i = 0; i < int(links.size()); i++) {
+                const std::string name = ireal::playlistName(links[i]);
+                const size_t count = ireal::parse(links[i]).size();
+                const QString title = QString::fromStdString(name.empty() ? (count == 1 ? ireal::parse(links[i])[0].title : "Charts") : name);
+                playlists.append(QJsonObject { { "index", i }, { "name", title }, { "count", int(count) },
+                    { "added", count >= ireal::LIBRARY_SIZE && QFile::exists(librariesDir() + "/" + title + ".txt") } });
+            }
+        }
+        m_appload.send(MSG_WEB, json({ { "url", url }, { "error", error }, { "playlists", playlists } }));
+    }
+
     // A library's charts, read once
     const std::vector<ireal::Song> &library(const QString &path)
     {
@@ -1281,6 +1384,14 @@ private:
     QJsonObject m_settings;
     QString m_path;
     QString m_folder; // the score list's, in the scores' folder ("" for it)
+    QByteArray m_fetched; // the last page fetched for iReal Pro charts
+    QString m_fetchedUrl;
+    // The page being fetched, by m_fetchThread: done when m_fetchDone
+    std::thread m_fetchThread;
+    bool m_fetching = false;
+    std::atomic<bool> m_fetchDone = false;
+    QString m_fetchUrl, m_fetchError;
+    QByteArray m_fetchData;
     std::map<QString, std::pair<QDateTime, std::vector<ireal::Song>>> m_libraries; // iReal Pro libraries read, by path
     std::string m_selected;
     int m_page = 1;

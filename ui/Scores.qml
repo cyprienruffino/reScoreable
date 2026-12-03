@@ -17,6 +17,11 @@ Rectangle {
     signal deleteLibrary(string path)
     signal searchLibrary(string path, string query, int page)
     signal openChart(string path, int index)
+    signal fetchIreal(string url)
+    signal addIreal(int index)
+    function showFetched(message) {
+        webPanel.show(message)
+    }
     function showLibrary(message) {
         libraryPanel.show(message)
     }
@@ -192,6 +197,7 @@ Rectangle {
             Chip { width: 72; text: "›"; enabled: scores.listPage < scores.listPages - 1; onClicked: scores.listPage++ }
             Item { width: 24; height: 1 }
             Chip { text: "Open…"; onClicked: scores.browse() }
+            Chip { text: "iReal Pro…"; onClicked: webPanel.visible = true }
             Chip {
                 text: scores.editingList ? "Done" : "Edit list"
                 checked: scores.editingList
@@ -290,6 +296,14 @@ Rectangle {
                 }
             }
         }
+    }
+
+    IrealWeb {
+        id: webPanel
+        anchors.fill: parent
+        z: 5
+        onFetch: url => scores.fetchIreal(url)
+        onAdd: index => scores.addIreal(index)
     }
 
     IrealLibrary {
