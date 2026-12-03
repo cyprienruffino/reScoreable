@@ -6,6 +6,19 @@ Rectangle {
     color: "white"
 
     property var files: []
+    // Folders: the one shown ("" for the top), its folders, and all of them
+    property string folder: ""
+    property var folders: []
+    property var allFolders: []
+    property var allFiles: [] // every score, for setlists
+    signal openFolder(string folder)
+    signal newFolder(string name)
+    signal deleteFolder(string folder)
+    signal moveScore(string path, string folder)
+    property string moving: "" // the score being moved, while choosing where
+    // The rows: going up, the folders, then the scores
+    readonly property var rows: (folder ? [{ up: true }] : []).concat(folders.map(f => Object.assign({ isFolder: true }, f))).concat(files)
+    onFolderChanged: listPage = 0
     signal open(string path)
     signal create(var options)
     signal quit()
@@ -15,8 +28,8 @@ Rectangle {
     property string confirming: ""
     property int listPage: 0
     readonly property int perPage: 6
-    readonly property int listPages: Math.max(1, Math.ceil(files.length / perPage))
-    onFilesChanged: listPage = Math.min(listPage, listPages - 1)
+    readonly property int listPages: Math.max(1, Math.ceil(rows.length / perPage))
+    onRowsChanged: Qt.callLater(() => listPage = Math.min(listPage, listPages - 1))
     signal share(bool on)
     property var setlists: []
     signal saveSetlists(var list)
@@ -60,8 +73,14 @@ Rectangle {
         Item {
             width: parent.width
             height: 80
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "Scores"; font.pixelSize: 56; font.bold: true }
-            Chip { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: "Close"; onClicked: scores.quit() }
+            Text {
+                anchors { left: parent.left; right: closeChip.left; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                text: scores.folder ? scores.folder.slice(scores.folder.lastIndexOf("/") + 1) : "Scores"
+                elide: Text.ElideMiddle
+                font.pixelSize: 56
+                font.bold: true
+            }
+            Chip { id: closeChip; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: "Close"; onClicked: scores.quit() }
         }
 
         // Saved scores, newest first, then the samples
@@ -69,7 +88,7 @@ Rectangle {
             width: parent.width
             spacing: 0
             Repeater {
-                model: scores.files.slice(scores.listPage * scores.perPage, (scores.listPage + 1) * scores.perPage)
+                model: scores.rows.slice(scores.listPage * scores.perPage, (scores.listPage + 1) * scores.perPage)
                 delegate: Rectangle {
                     width: parent.width
                     height: 84
@@ -77,7 +96,8 @@ Rectangle {
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 2; color: "black" }
                     Text {
                         anchors { left: parent.left; leftMargin: 8; right: date.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                        text: modelData.title
+                        text: modelData.up ? "‹  Back" : modelData.isFolder ? "▸  " + modelData.name : modelData.title
+                        font.bold: !!modelData.isFolder
                         elide: Text.ElideRight
                         font.pixelSize: 34
                         color: tap.pressed ? "white" : "black"
@@ -85,34 +105,63 @@ Rectangle {
                     Text {
                         id: date
                         anchors { right: deleteButton.visible ? deleteButton.left : parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                        text: modelData.sample ? "Sample" : modelData.modified.replace("T", " ").slice(0, 16)
+                        text: modelData.up ? "" : modelData.isFolder ? "Folder" : modelData.sample ? "Sample" : modelData.modified.replace("T", " ").slice(0, 16)
                         font.pixelSize: 24
                         color: tap.pressed ? "white" : "#555555"
                     }
-                    MouseArea { id: tap; anchors.fill: parent; enabled: !scores.editingList; onClicked: scores.open(modelData.path) }
+                    MouseArea {
+                        id: tap
+                        anchors.fill: parent
+                        enabled: !scores.editingList || modelData.up || (modelData.isFolder && !deleteButton.visible)
+                        onClicked: {
+                            if (modelData.up) {
+                                scores.openFolder(scores.folder.slice(0, Math.max(0, scores.folder.lastIndexOf("/"))))
+                            } else if (modelData.isFolder) {
+                                scores.openFolder(modelData.folder)
+                            } else {
+                                scores.open(modelData.path)
+                            }
+                        }
+                    }
+                    // Moving goes to a folder chosen next
+                    Chip {
+                        id: moveButton
+                        anchors { right: deleteButton.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                        width: 130
+                        height: 64
+                        visible: scores.editingList && !modelData.sample && !modelData.up && !modelData.isFolder
+                        text: "Move"
+                        onClicked: scores.moving = modelData.path
+                    }
                     // Deleting asks again
                     Chip {
                         id: deleteButton
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         width: 150
                         height: 64
-                        visible: scores.editingList && !modelData.sample
-                        text: scores.confirming === modelData.path ? "Sure?" : "Delete"
-                        checked: scores.confirming === modelData.path
+                        // Folders only when empty
+                        visible: scores.editingList && !modelData.sample && !modelData.up && (!modelData.isFolder || modelData.empty)
+                        readonly property string key: modelData.isFolder ? "folder:" + modelData.folder : (modelData.path || "")
+                        text: scores.confirming === key ? "Sure?" : "Delete"
+                        checked: scores.confirming === key
                         onClicked: {
-                            if (scores.confirming === modelData.path) {
+                            if (scores.confirming === key) {
                                 scores.confirming = ""
-                                scores.remove(modelData.path)
+                                if (modelData.isFolder) {
+                                    scores.deleteFolder(modelData.folder)
+                                } else {
+                                    scores.remove(modelData.path)
+                                }
                             } else {
-                                scores.confirming = modelData.path
+                                scores.confirming = key
                             }
                         }
                     }
                 }
             }
             Text {
-                visible: scores.files.length === 0
-                text: "No scores yet"
+                visible: scores.rows.length === 0 || (scores.folder && scores.rows.length === 1)
+                text: scores.folder ? "Empty folder" : "No scores yet"
                 font.pixelSize: 30
             }
         }
@@ -159,7 +208,71 @@ Rectangle {
         Row {
             spacing: 16
             Chip { text: "New score…"; onClicked: newScore.visible = true }
+            Chip { text: "New folder…"; onClicked: folderName.open("folder", "Name of the new folder", "") }
             Chip { text: "Setlists…"; onClicked: setlistPanel.visible = true }
+        }
+    }
+
+    TextPanel {
+        id: folderName
+        z: 6
+        anchors { left: parent.left; right: parent.right }
+        y: scores.height - Math.max(Qt.inputMethod.keyboardRectangle.height, 450) - height
+        height: 280
+        onApply: (kind, text) => {
+            if (text.trim()) {
+                scores.newFolder(text.trim())
+            }
+        }
+    }
+
+    // Where to move a score: one of the folders
+    Rectangle {
+        anchors.fill: parent
+        z: 7
+        visible: !!scores.moving
+        color: "white"
+        // Not on the top edge, where a swipe down opens AppLoad's menu
+        MouseArea { anchors { fill: parent; topMargin: 12 } }
+        Column {
+            anchors { fill: parent; margins: 40 }
+            spacing: 20
+            Item {
+                width: parent.width
+                height: 80
+                Text {
+                    anchors { left: parent.left; right: cancelMove.left; verticalCenter: parent.verticalCenter }
+                    text: "Move " + scores.moving.slice(scores.moving.lastIndexOf("/") + 1).replace(/\.mei$/, "") + " to"
+                    elide: Text.ElideRight
+                    font.pixelSize: 40
+                    font.bold: true
+                }
+                Chip { id: cancelMove; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: "Cancel"; onClicked: scores.moving = "" }
+            }
+            Repeater {
+                model: scores.allFolders
+                delegate: Rectangle {
+                    required property var modelData
+                    width: parent.width
+                    height: 80
+                    color: moveTap.pressed ? "black" : "white"
+                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 2; color: "black" }
+                    Text {
+                        anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
+                        text: modelData ? "▸  " + modelData : "Scores (the top)"
+                        font.pixelSize: 32
+                        color: moveTap.pressed ? "white" : "black"
+                    }
+                    MouseArea {
+                        id: moveTap
+                        anchors.fill: parent
+                        onClicked: {
+                            scores.moveScore(scores.moving, modelData)
+                            scores.moving = ""
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -167,7 +280,7 @@ Rectangle {
         id: setlistPanel
         anchors.fill: parent
         z: 5
-        files: scores.files
+        files: scores.allFiles
         setlists: scores.setlists
         onSave: list => scores.saveSetlists(list)
         onPlay: list => { setlistPanel.visible = false; scores.play(list) }

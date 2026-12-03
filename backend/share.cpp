@@ -4,6 +4,7 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QHostAddress>
@@ -14,6 +15,7 @@
 #include <QThread>
 #include <QUrl>
 
+#include <algorithm>
 #include <mutex>
 #include <vector>
 
@@ -87,10 +89,16 @@ struct ShareServer::State {
             html += "<p class=\"msg\">" + htmlEscape(message) + "</p>";
         }
         html += "<table>";
-        const QFileInfoList entries = QDir(scoresDir).entryInfoList({ "*.mei" }, QDir::Files, QDir::Time);
+        // Every score, folders included, by path in the scores' folder
+        QFileInfoList entries;
+        QDirIterator it(scoresDir, { "*.mei" }, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            entries.append(QFileInfo(it.next()));
+        }
+        std::sort(entries.begin(), entries.end(), [](const QFileInfo &a, const QFileInfo &b) { return a.lastModified() > b.lastModified(); });
         for (const QFileInfo &entry : entries) {
-            const QString name = entry.completeBaseName();
-            const QString encoded = QString::fromUtf8(QUrl::toPercentEncoding(name));
+            const QString name = entry.absoluteFilePath().mid(scoresDir.size() + 1).chopped(4);
+            const QString encoded = QString::fromUtf8(QUrl::toPercentEncoding(name, "/"));
             html += "<tr><td>" + htmlEscape(name) + "</td><td>" + entry.lastModified().toString("yyyy-MM-dd hh:mm") + "</td><td>";
             html += "<a href=\"/download/" + encoded + ".mei\">MEI</a>";
             for (const Converter &converter : converters) {
@@ -189,10 +197,12 @@ struct ShareServer::State {
             return;
         }
         if (method == "GET" && path.startsWith("/download/")) {
-            const QString name = QFileInfo(path.mid(10)).fileName(); // no directories
-            const QString base = QFileInfo(name).completeBaseName();
+            // By its path in the scores' folder, never out of it
+            const QString name = path.mid(10);
             const QString extension = QFileInfo(name).suffix().toLower();
-            QFile file(scoresDir + "/" + base + ".mei");
+            const QString base = name.left(name.size() - extension.size() - 1);
+            const QString scorePath = QDir::cleanPath(scoresDir + "/" + base + ".mei");
+            QFile file(scorePath.startsWith(scoresDir + "/") ? scorePath : QString());
             if (!file.open(QIODevice::ReadOnly)) {
                 respond(socket, "404 Not Found", "text/plain", "No such score");
                 return;
@@ -217,7 +227,7 @@ struct ShareServer::State {
                 return;
             }
             const QByteArray disposition = "Content-Disposition: attachment; filename*=UTF-8''"
-                + QUrl::toPercentEncoding(base + "." + extension) + "\r\n";
+                + QUrl::toPercentEncoding(QFileInfo(base).fileName() + "." + extension) + "\r\n";
             respond(socket, "200 OK", type, data, disposition);
             return;
         }

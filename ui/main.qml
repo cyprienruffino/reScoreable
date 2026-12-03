@@ -38,6 +38,10 @@ Rectangle {
     property bool sharing: false
     property string shareUrl: ""
     property var setlists: []
+    property string folder: ""
+    property var folders: []
+    property var allFolders: []
+    property var allFiles: []
     // The setlist playing, and where in it
     property var setlist: null
     property int setlistIndex: 0
@@ -119,6 +123,10 @@ Rectangle {
             case root.msgFiles:
                 root.files = message.files
                 root.setlists = message.setlists || []
+                root.folder = message.folder || ""
+                root.folders = message.folders || []
+                root.allFolders = message.allFolders || [""]
+                root.allFiles = message.all || []
                 break
             case root.msgExported:
                 root.status = "Adding the PDF to My files…"
@@ -188,6 +196,14 @@ Rectangle {
         onShare: on => root.command("share", { on: on })
         onCreate: options => root.newScore(options)
         setlists: root.setlists
+        folder: root.folder
+        folders: root.folders
+        allFolders: root.allFolders
+        allFiles: root.allFiles
+        onOpenFolder: folder => root.command("files", { folder: folder })
+        onNewFolder: name => root.command("newFolder", { name: name })
+        onDeleteFolder: folder => root.command("deleteFolder", { folder: folder })
+        onMoveScore: (path, folder) => root.command("moveScore", { path: path, folder: folder })
         onSaveSetlists: list => root.command("setlists", { setlists: list })
         onPlay: list => root.playSetlist(list, 0, false)
     }

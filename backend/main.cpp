@@ -22,6 +22,7 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -95,19 +96,34 @@ bool writeFile(const QString &path, const QByteArray &data)
     return QFile::rename(path + QStringLiteral(".new"), path);
 }
 
-// A file name for a new score: its title, made unique
-QString newScorePath(const QString &title)
+// A file name for a new score in a folder (the scores' own by default):
+// its title, made unique
+QString newScorePath(const QString &title, QString dir = {})
 {
+    if (dir.isEmpty()) {
+        dir = scoresDir();
+    }
     QString base = title;
     base.replace(QRegularExpression(QStringLiteral("[/\\\\:*?\"<>|]")), QStringLiteral("-"));
     if (base.trimmed().isEmpty()) {
         base = QStringLiteral("Untitled");
     }
-    QString path = scoresDir() + "/" + base + ".mei";
+    QString path = dir + "/" + base + ".mei";
     for (int n = 2; QFile::exists(path); n++) {
-        path = QStringLiteral("%1/%2 %3.mei").arg(scoresDir(), base).arg(n);
+        path = QStringLiteral("%1/%2 %3.mei").arg(dir, base).arg(n);
     }
     return path;
+}
+
+// A folder of the scores by its path in them ("" for theirs, "Gigs/2026"),
+// or "" if it isn't one of them
+QString scoresFolder(const QString &relative)
+{
+    if (relative.isEmpty()) {
+        return scoresDir();
+    }
+    const QString path = QDir::cleanPath(scoresDir() + "/" + relative);
+    return path.startsWith(scoresDir() + "/") ? path : QString();
 }
 
 class Editor {
@@ -202,6 +218,47 @@ public:
             m_engraver.setPageSize(m_width, m_height);
             edited = false;
         } else if (action == "files") {
+            if (command.contains("folder") && !scoresFolder(command.value("folder").toString()).isEmpty()
+                && QFileInfo(scoresFolder(command.value("folder").toString())).isDir()) {
+                m_folder = command.value("folder").toString();
+            }
+            sendFiles();
+            return;
+        } else if (action == "newFolder") {
+            // In the folder shown
+            QString name = command.value("name").toString().trimmed();
+            name.replace(QRegularExpression(QStringLiteral("[/\\\\:*?\"<>|]")), QStringLiteral("-"));
+            const QString path = scoresFolder(m_folder.isEmpty() ? name : m_folder + "/" + name);
+            if (name.isEmpty() || name.startsWith('.') || path.isEmpty() || QFileInfo::exists(path) || !QDir().mkpath(path)) {
+                sendError(QStringLiteral("Couldn't make the folder %1").arg(name));
+            }
+            sendFiles();
+            return;
+        } else if (action == "deleteFolder") {
+            // Only empty ones
+            const QString path = scoresFolder(command.value("folder").toString());
+            if (path.isEmpty() || path == scoresDir() || !QDir().rmdir(path)) {
+                sendError(QStringLiteral("Only empty folders can be deleted"));
+            }
+            sendFiles();
+            return;
+        } else if (action == "moveScore") {
+            // Into another folder of the scores, its ink and settings along
+            const QString path = command.value("path").toString();
+            const QString folder = scoresFolder(command.value("folder").toString());
+            if (!path.startsWith(scoresDir() + "/") || !QFile::exists(path) || folder.isEmpty() || !QFileInfo(folder).isDir()) {
+                sendError(QStringLiteral("Couldn't move that score"));
+                sendFiles();
+                return;
+            }
+            const QString target = newScorePath(QFileInfo(path).completeBaseName(), folder);
+            if (QFileInfo(path).absolutePath() != folder) {
+                if (!QFile::rename(path, target)) {
+                    sendError(QStringLiteral("Couldn't move %1").arg(QFileInfo(path).completeBaseName()));
+                } else {
+                    moved(path, target);
+                }
+            }
             sendFiles();
             return;
         } else if (action == "browse") {
@@ -213,6 +270,13 @@ public:
             if (saved.isEmpty()) {
                 sendError(result);
                 return;
+            }
+            // Into the folder shown
+            if (!m_folder.isEmpty()) {
+                const QString target = newScorePath(QFileInfo(saved).completeBaseName(), scoresFolder(m_folder));
+                if (QFile::rename(saved, target)) {
+                    saved = target;
+                }
             }
             handleCommand(QJsonObject { { "action", "open" }, { "path", saved } });
             return;
@@ -281,7 +345,7 @@ public:
             options.measures = command.value("measures").toInt(8);
             options.pickup = command.value("pickup").toInt(0);
             m_score.create(options);
-            m_path = newScorePath(QString::fromStdString(options.title));
+            m_path = newScorePath(QString::fromStdString(options.title), scoresFolder(m_folder));
             loadView();
             m_ink.clear();
             m_selected = m_score.firstEvent();
@@ -533,8 +597,9 @@ public:
                 command.value("composer").toString().trimmed().toStdString());
             // The file is named after the title
             if (m_path.startsWith(scoresDir())) {
-                const QString renamed = newScorePath(QString::fromStdString(m_score.title()));
+                const QString renamed = newScorePath(QString::fromStdString(m_score.title()), QFileInfo(m_path).absolutePath());
                 if (QFileInfo(m_path).completeBaseName() != QString::fromStdString(m_score.title()) && QFile::rename(m_path, renamed)) {
+                    moved(m_path, renamed);
                     m_path = renamed;
                 }
             }
@@ -779,7 +844,42 @@ private:
     {
         const QString dir = QDir::homePath() + QStringLiteral("/.local/share/score/ink");
         QDir().mkpath(dir);
-        return dir + "/" + QFileInfo(scorePath).fileName() + ".json";
+        // Named after the score's path in the scores' folder
+        QString name = scorePath.startsWith(scoresDir() + "/") ? scorePath.mid(scoresDir().size() + 1) : QFileInfo(scorePath).fileName();
+        name.replace('/', QStringLiteral(" ∕ "));
+        return dir + "/" + name + ".json";
+    }
+
+    // A score moved or renamed: its ink, view and place in setlists follow
+    void moved(const QString &from, const QString &to)
+    {
+        if (QFile::exists(inkPath(from))) {
+            QFile::remove(inkPath(to));
+            QFile::rename(inkPath(from), inkPath(to));
+        }
+        QJsonObject views = m_settings.value("views").toObject();
+        if (views.contains(from)) {
+            views[to] = views.value(from);
+            views.remove(from);
+            m_settings["views"] = views;
+        }
+        QJsonArray setlists = m_settings.value("setlists").toArray();
+        for (int i = 0; i < setlists.size(); i++) {
+            QJsonObject setlist = setlists[i].toObject();
+            QJsonArray paths = setlist.value("paths").toArray();
+            for (int j = 0; j < paths.size(); j++) {
+                if (paths[j].toString() == from) {
+                    paths[j] = to;
+                }
+            }
+            setlist["paths"] = paths;
+            setlists[i] = setlist;
+        }
+        m_settings["setlists"] = setlists;
+        writeFile(settingsPath(), QJsonDocument(m_settings).toJson());
+        if (m_path == from) {
+            m_path = to;
+        }
     }
 
     // The page's ink, placed on its staves
@@ -943,20 +1043,47 @@ private:
         sendInk();
     }
 
+    // The folder shown: its folders, then its scores, newest first; the
+    // samples at the top level. Every score too, and every folder, for
+    // setlists and moving scores.
     void sendFiles()
     {
-        QJsonArray files;
-        const QFileInfoList entries = QDir(scoresDir()).entryInfoList({ "*.mei" }, QDir::Files, QDir::Time);
-        for (const QFileInfo &entry : entries) {
+        QString dir = scoresFolder(m_folder);
+        if (dir.isEmpty() || !QFileInfo(dir).isDir()) {
+            m_folder.clear();
+            dir = scoresDir();
+        }
+        QDir().mkpath(dir);
+        QJsonArray files, folders, all, allFolders { QString() };
+        for (const QFileInfo &entry : QDir(dir).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::IgnoreCase)) {
+            const QString relative = m_folder.isEmpty() ? entry.fileName() : m_folder + "/" + entry.fileName();
+            const bool empty = QDir(entry.absoluteFilePath()).isEmpty();
+            folders.append(QJsonObject { { "name", entry.fileName() }, { "folder", relative }, { "empty", empty } });
+        }
+        for (const QFileInfo &entry : QDir(dir).entryInfoList({ "*.mei" }, QDir::Files, QDir::Time)) {
             files.append(QJsonObject { { "path", entry.absoluteFilePath() }, { "title", entry.completeBaseName() },
                 { "modified", entry.lastModified().toString(Qt::ISODate) } });
         }
-        // Samples, to try the app
-        for (const QFileInfo &entry : QDir(QStringLiteral("backend/samples")).entryInfoList({ "*.mei" }, QDir::Files)) {
-            files.append(QJsonObject { { "path", entry.absoluteFilePath() }, { "title", entry.completeBaseName() },
-                { "sample", true } });
+        // (a name filter would leave the folders out)
+        QDirIterator it(scoresDir(), QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            const QFileInfo entry(it.next());
+            const QString relative = entry.absoluteFilePath().mid(scoresDir().size() + 1);
+            if (entry.isDir()) {
+                allFolders.append(relative);
+            } else if (entry.suffix() == "mei") {
+                all.append(QJsonObject { { "path", entry.absoluteFilePath() }, { "title", relative.chopped(4) } });
+            }
         }
-        m_appload.send(MSG_FILES, json({ { "files", files }, { "setlists", m_settings.value("setlists").toArray() } }));
+        // Samples, to try the app
+        if (m_folder.isEmpty()) {
+            for (const QFileInfo &entry : QDir(QStringLiteral("backend/samples")).entryInfoList({ "*.mei" }, QDir::Files)) {
+                files.append(QJsonObject { { "path", entry.absoluteFilePath() }, { "title", entry.completeBaseName() },
+                    { "sample", true } });
+            }
+        }
+        m_appload.send(MSG_FILES, json({ { "files", files }, { "folders", folders }, { "folder", m_folder }, { "all", all },
+            { "allFolders", allFolders }, { "setlists", m_settings.value("setlists").toArray() } }));
     }
 
     // A folder of the tablet: its folders and the files that can be imported
@@ -1039,6 +1166,7 @@ private:
     int m_screenHeight = 1696;
     QJsonObject m_settings;
     QString m_path;
+    QString m_folder; // the score list's, in the scores' folder ("" for it)
     std::string m_selected;
     int m_page = 1;
     int m_width = 954;
