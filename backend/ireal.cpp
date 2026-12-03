@@ -148,6 +148,30 @@ std::vector<Measure> parseMusic(const std::string &music)
             || (!cells.empty() && !padding);
     };
     auto close = [&](const std::string &right) {
+        // Only directions and text, no beats of its own: iReal Pro's cells
+        // before a barline, not a measure. A segno or coda (and a section)
+        // starts the next measure; To Coda, D.S… and text end the one before
+        const bool chords = std::any_of(cells.begin(), cells.end(), [](const std::string &cell) { return !cell.empty(); });
+        if (!chords && !current.repeat && !twoBars && (!current.marks.empty() || !current.text.empty())) {
+            std::vector<std::string> next;
+            for (const std::string &mark : current.marks) {
+                if (mark == "segno" || mark == "coda" || measures.empty()) {
+                    next.push_back(mark);
+                } else {
+                    measures.back().marks.push_back(mark);
+                }
+            }
+            if (!current.text.empty() && !measures.empty()) {
+                measures.back().text += (measures.back().text.empty() ? "" : " ") + current.text;
+                current.text.clear();
+            }
+            if (!right.empty() && !measures.empty()) {
+                measures.back().right = right;
+            }
+            current.marks = next;
+            cells.clear();
+            return;
+        }
         if (!hasContent()) {
             // A barline right after another: on the measure before
             if (!right.empty() && !measures.empty()) {
@@ -217,12 +241,20 @@ std::vector<Measure> parseMusic(const std::string &music)
             // An alternate chord, over the other
             const size_t end = music.find(')', i);
             i = end == std::string::npos ? music.size() : end + 1;
-        } else if (c == '{') {
-            close("");
-            current.left = "rptstart";
-            i++;
-        } else if (c == '[') {
-            close("");
+        } else if (c == '{' || c == '[') {
+            // An opening: ends a measure only if it has its beats (a section
+            // or stage direction before it is the next measure's)
+            const bool chords = std::any_of(cells.begin(), cells.end(), [](const std::string &cell) { return !cell.empty(); });
+            if (chords || current.repeat || twoBars || (!cells.empty() && !padding)) {
+                close("");
+            }
+            cells.clear();
+            padding = true; // blank cells right after it pad the row
+            if (c == '{') {
+                current.left = "rptstart";
+                i++;
+                continue;
+            }
             if (!measures.empty() && measures.back().right.empty()) {
                 measures.back().right = "dbl";
             }
@@ -235,7 +267,8 @@ std::vector<Measure> parseMusic(const std::string &music)
             i++;
         } else if (c == 'Q') {
             // At a measure's start, the coda; after its chords, To Coda
-            current.marks.push_back(cells.empty() ? "coda" : "toCoda");
+            const bool chords = std::any_of(cells.begin(), cells.end(), [](const std::string &cell) { return !cell.empty(); });
+            current.marks.push_back(chords ? "toCoda" : "coda");
             i++;
         } else if (c == 'x') {
             current.repeat = true;
@@ -291,12 +324,14 @@ std::vector<Measure> parseMusic(const std::string &music)
         }
     }
     close("end");
-    // Two measures again: the two before, as chords
+    // Two measures again: the two before (their chords, or their %)
     for (size_t at : twoBarRepeats) {
         if (at >= 2) {
             measures[at].chords = measures[at - 2].chords;
-            if (at + 1 < measures.size() && measures[at + 1].chords.empty()) {
+            measures[at].repeat = measures[at - 2].repeat;
+            if (at + 1 < measures.size() && measures[at + 1].chords.empty() && !measures[at + 1].repeat) {
                 measures[at + 1].chords = measures[at - 1].chords;
+                measures[at + 1].repeat = measures[at - 1].repeat;
             }
         }
     }
@@ -380,25 +415,49 @@ std::string scramble(const std::string &music)
     return out + rest;
 }
 
-std::vector<Song> parse(const std::string &text, std::string *error)
+std::vector<std::string> links(const std::string &text)
 {
-    std::vector<Song> songs;
+    std::vector<std::string> found;
     for (const char *scheme : { "irealb://", "irealbook://" }) {
         for (size_t at = text.find(scheme); at != std::string::npos; at = text.find(scheme, at + 1)) {
-            const size_t start = at + std::strlen(scheme);
-            size_t end = start;
+            size_t end = at + std::strlen(scheme);
             while (end < text.size() && !std::strchr("\"'<> \t\r\n", text[end])) {
                 end++;
             }
-            std::string link = text.substr(start, end - start);
+            std::string link = text.substr(at, end - at);
             replaceAll(&link, "&amp;", "&");
-            const std::string data = QUrl::fromPercentEncoding(QByteArray::fromStdString(link)).toStdString();
-            const bool old = std::strcmp(scheme, "irealbook://") == 0;
-            for (const std::string &song : split(data, "===")) {
-                // The last part of a playlist is its name
-                if (song.find('=') != std::string::npos) {
-                    songs.push_back(parseSong(song, old));
-                }
+            found.push_back(link);
+        }
+    }
+    return found;
+}
+
+namespace {
+
+std::string decoded(const std::string &link, bool *old)
+{
+    *old = link.rfind("irealbook://", 0) == 0;
+    return QUrl::fromPercentEncoding(QByteArray::fromStdString(link.substr(link.find("//") + 2))).toStdString();
+}
+
+} // namespace
+
+std::string playlistName(const std::string &link)
+{
+    bool old = false;
+    const std::vector<std::string> parts = split(decoded(link, &old), "===");
+    return parts.size() > 1 && parts.back().find('=') == std::string::npos ? trim(parts.back()) : "";
+}
+
+std::vector<Song> parse(const std::string &text, std::string *error)
+{
+    std::vector<Song> songs;
+    for (const std::string &link : links(text)) {
+        bool old = false;
+        for (const std::string &song : split(decoded(link, &old), "===")) {
+            // The last part of a playlist is its name
+            if (song.find('=') != std::string::npos) {
+                songs.push_back(parseSong(song, old));
             }
         }
     }

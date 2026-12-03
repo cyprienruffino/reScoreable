@@ -11,13 +11,23 @@ Rectangle {
     property var folders: []
     property var allFolders: []
     property var allFiles: [] // every score, for setlists
+    // iReal Pro libraries (playlists of charts), at the top
+    property var libraries: []
+    signal openLibrary(string path)
+    signal deleteLibrary(string path)
+    signal searchLibrary(string path, string query, int page)
+    signal openChart(string path, int index)
+    function showLibrary(message) {
+        libraryPanel.show(message)
+    }
     signal openFolder(string folder)
     signal newFolder(string name)
     signal deleteFolder(string folder)
     signal moveScore(string path, string folder)
     property string moving: "" // the score being moved, while choosing where
     // The rows: going up, the folders, then the scores
-    readonly property var rows: (folder ? [{ up: true }] : []).concat(folders.map(f => Object.assign({ isFolder: true }, f))).concat(files)
+    readonly property var rows: (folder ? [{ up: true }] : []).concat(libraries.map(l => Object.assign({ isLibrary: true }, l)))
+        .concat(folders.map(f => Object.assign({ isFolder: true }, f))).concat(files)
     onFolderChanged: listPage = 0
     signal open(string path)
     signal create(var options)
@@ -96,8 +106,9 @@ Rectangle {
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 2; color: "black" }
                     Text {
                         anchors { left: parent.left; leftMargin: 8; right: date.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                        text: modelData.up ? "‹  Back" : modelData.isFolder ? "▸  " + modelData.name : modelData.title
-                        font.bold: !!modelData.isFolder
+                        text: modelData.up ? "‹  Back" : modelData.isFolder ? "▸  " + modelData.name
+                            : modelData.isLibrary ? "♫  " + modelData.name : modelData.title
+                        font.bold: !!modelData.isFolder || !!modelData.isLibrary
                         elide: Text.ElideRight
                         font.pixelSize: 34
                         color: tap.pressed ? "white" : "black"
@@ -105,16 +116,18 @@ Rectangle {
                     Text {
                         id: date
                         anchors { right: deleteButton.visible ? deleteButton.left : parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                        text: modelData.up ? "" : modelData.isFolder ? "Folder" : modelData.sample ? "Sample" : modelData.modified.replace("T", " ").slice(0, 16)
+                        text: modelData.up ? "" : modelData.isFolder ? "Folder" : modelData.isLibrary ? "iReal Pro · " + modelData.count + " charts" : modelData.sample ? "Sample" : modelData.modified.replace("T", " ").slice(0, 16)
                         font.pixelSize: 24
                         color: tap.pressed ? "white" : "#555555"
                     }
                     MouseArea {
                         id: tap
                         anchors.fill: parent
-                        enabled: !scores.editingList || modelData.up || (modelData.isFolder && !deleteButton.visible)
+                        enabled: !scores.editingList || modelData.up || ((modelData.isFolder || modelData.isLibrary) && !deleteButton.visible)
                         onClicked: {
-                            if (modelData.up) {
+                            if (modelData.isLibrary) {
+                                scores.openLibrary(modelData.path)
+                            } else if (modelData.up) {
                                 scores.openFolder(scores.folder.slice(0, Math.max(0, scores.folder.lastIndexOf("/"))))
                             } else if (modelData.isFolder) {
                                 scores.openFolder(modelData.folder)
@@ -129,7 +142,7 @@ Rectangle {
                         anchors { right: deleteButton.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                         width: 130
                         height: 64
-                        visible: scores.editingList && !modelData.sample && !modelData.up && !modelData.isFolder
+                        visible: scores.editingList && !modelData.sample && !modelData.up && !modelData.isFolder && !modelData.isLibrary
                         text: "Move"
                         onClicked: scores.moving = modelData.path
                     }
@@ -147,7 +160,9 @@ Rectangle {
                         onClicked: {
                             if (scores.confirming === key) {
                                 scores.confirming = ""
-                                if (modelData.isFolder) {
+                                if (modelData.isLibrary) {
+                                    scores.deleteLibrary(modelData.path)
+                                } else if (modelData.isFolder) {
                                     scores.deleteFolder(modelData.folder)
                                 } else {
                                     scores.remove(modelData.path)
@@ -275,6 +290,14 @@ Rectangle {
                 }
             }
         }
+    }
+
+    IrealLibrary {
+        id: libraryPanel
+        anchors.fill: parent
+        z: 5
+        onSearch: (path, query, page) => scores.searchLibrary(path, query, page)
+        onOpenChart: (path, index) => scores.openChart(path, index)
     }
 
     Setlists {

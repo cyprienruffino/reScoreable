@@ -22,6 +22,7 @@ Rectangle {
     readonly property int msgInk: 108
     readonly property int msgGrid: 109
     readonly property int msgSaved: 110
+    readonly property int msgLibrary: 111
 
     // AppLoad closes the app when its root item sends this
     signal close()
@@ -42,6 +43,7 @@ Rectangle {
     property var folders: []
     property var allFolders: []
     property var allFiles: []
+    property var libraries: []
     // The setlist playing, and where in it
     property var setlist: null
     property int setlistIndex: 0
@@ -127,6 +129,7 @@ Rectangle {
                 root.folders = message.folders || []
                 root.allFolders = message.allFolders || [""]
                 root.allFiles = message.all || []
+                root.libraries = message.libraries || []
                 break
             case root.msgExported:
                 root.status = "Adding the PDF to My files…"
@@ -152,7 +155,18 @@ Rectangle {
                 editor.ink = message
                 break
             case root.msgSaved:
-                toast.show("Saved:\n" + message.path)
+                if (message.library) {
+                    // An iReal Pro playlist imported: its library, in the list
+                    root.editing = false
+                    root.status = ""
+                    toast.show(message.message)
+                    root.command("library", { path: message.path, query: "", page: 0 })
+                } else {
+                    toast.show("Saved:\n" + message.path)
+                }
+                break
+            case root.msgLibrary:
+                scores.showLibrary(message)
                 break
             case root.msgGrid:
                 editor.grid = message.measures
@@ -184,6 +198,7 @@ Rectangle {
     }
 
     Scores {
+        id: scores
         anchors.fill: parent
         visible: !root.editing
         files: root.files
@@ -200,6 +215,15 @@ Rectangle {
         folders: root.folders
         allFolders: root.allFolders
         allFiles: root.allFiles
+        libraries: root.libraries
+        onOpenLibrary: path => root.command("library", { path: path, query: "", page: 0 })
+        onDeleteLibrary: path => root.command("deleteLibrary", { path: path })
+        onSearchLibrary: (path, query, page) => root.command("library", { path: path, query: query, page: page })
+        onOpenChart: (path, index) => {
+            root.status = "Opening…"
+            root.editing = true
+            root.command("libraryOpen", { path: path, index: index })
+        }
         onOpenFolder: folder => root.command("files", { folder: folder })
         onNewFolder: name => root.command("newFolder", { name: name })
         onDeleteFolder: folder => root.command("deleteFolder", { folder: folder })

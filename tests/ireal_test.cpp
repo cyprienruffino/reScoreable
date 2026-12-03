@@ -48,6 +48,26 @@ static std::string describe(const Song &song)
 
 int main(int argc, char **argv)
 {
+    // ireal_test --check <file>: every chart loads as a score and engraves
+    if (argc > 2 && std::string(argv[1]) == "--check") {
+        std::ifstream in(argv[2]);
+        std::ostringstream text;
+        text << in.rdbuf();
+        int bad = 0;
+        const std::vector<Song> songs = parse(text.str());
+        for (const Song &song : songs) {
+            Score score;
+            std::string error;
+            vrv::Toolkit toolkit(false);
+            toolkit.SetResourcePath(VEROVIO_DATA);
+            if (!score.load(meiOf(song), &error) || !toolkit.LoadData(score.engravingMei()) || toolkit.GetPageCount() < 1) {
+                std::printf("%s: %s\n", song.title.c_str(), error.c_str());
+                bad++;
+            }
+        }
+        std::printf("%d of %d charts don't make a score\n", bad, int(songs.size()));
+        return bad ? 1 : 0;
+    }
     if (argc > 1) {
         std::ifstream in(argv[1]);
         std::ostringstream text;

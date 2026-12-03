@@ -57,6 +57,7 @@ constexpr int MSG_FOLDER = 106; // {path, parent, entries: [{name, path, folder}
 constexpr int MSG_STROKE = 107; // a pen stroke while inking: {eraser, points: [x, y, …]} in screen pixels
 constexpr int MSG_INK = 108;    // the page's ink: {strokes: [[x, y, …]], width} in page pixels
 constexpr int MSG_SAVED = 110;  // a file exported into a folder: {path}
+constexpr int MSG_LIBRARY = 111; // an iReal Pro library's charts: {path, name, query, page, pages, total, charts: [{index, title, composer, style}]}
 constexpr int MSG_GRID = 109;   // the chord grid: {measures: [{id, n, beats, chords: [{beat, text}], left, right, rehearsal}]}
 
 namespace {
@@ -66,6 +67,12 @@ const QString outputDir = QStringLiteral("/tmp/score");
 QString scoresDir()
 {
     return QDir::homePath() + QStringLiteral("/.local/share/score/scores");
+}
+
+// iReal Pro libraries: playlists of charts kept as their links
+QString librariesDir()
+{
+    return QDir::homePath() + QStringLiteral("/.local/share/score/ireal");
 }
 
 QString settingsPath()
@@ -238,6 +245,40 @@ public:
             }
             sendFiles();
             return;
+        } else if (action == "library") {
+            // Charts of a library, found by title or composer, a page at a time
+            sendLibrary(command.value("path").toString(), command.value("query").toString(), command.value("page").toInt(0));
+            return;
+        } else if (action == "libraryOpen") {
+            // A chart as a score, in a folder named after its library; opened
+            // again as it was left, if already there
+            const std::vector<ireal::Song> &songs = library(command.value("path").toString());
+            const int index = command.value("index").toInt(-1);
+            if (index < 0 || index >= int(songs.size())) {
+                sendError(QStringLiteral("That chart isn't in the library"));
+                return;
+            }
+            const QString folder = scoresDir() + "/" + QFileInfo(command.value("path").toString()).completeBaseName();
+            QDir().mkpath(folder);
+            QString name = QString::fromStdString(songs[index].title.empty() ? "Untitled" : songs[index].title);
+            name.replace(QRegularExpression(QStringLiteral("[/\\\\:*?\"<>|]")), QStringLiteral("-"));
+            const QString path = folder + "/" + name + ".mei";
+            if (!QFile::exists(path) && !writeFile(path, QByteArray::fromStdString(ireal::meiOf(songs[index])))) {
+                sendError(QStringLiteral("Couldn't save %1").arg(name));
+                return;
+            }
+            handleCommand(QJsonObject { { "action", "open" }, { "path", path } });
+            return;
+        } else if (action == "deleteLibrary") {
+            const QString path = command.value("path").toString();
+            if (path.startsWith(librariesDir() + "/")) {
+                const QString trash = QDir::homePath() + QStringLiteral("/.local/share/score/trash");
+                QDir().mkpath(trash);
+                QFile::rename(path, trash + "/" + QDateTime::currentDateTime().toString("yyyyMMdd-hhmmss ") + QFileInfo(path).fileName());
+                m_libraries.erase(path);
+            }
+            sendFiles();
+            return;
         } else if (action == "newFolder") {
             // In the folder shown
             QString name = command.value("name").toString().trimmed();
@@ -291,6 +332,12 @@ public:
                 if (QFile::rename(saved, target)) {
                     saved = target;
                 }
+            }
+            // Many charts: a library, shown in the score list
+            if (saved.startsWith(librariesDir() + "/")) {
+                m_appload.send(MSG_SAVED, json({ { "path", saved }, { "library", true }, { "message", result } }));
+                sendFiles();
+                return;
             }
             handleCommand(QJsonObject { { "action", "open" }, { "path", saved } });
             return;
@@ -1100,8 +1147,57 @@ private:
                     { "sample", true } });
             }
         }
+        // iReal Pro libraries, at the top
+        QJsonArray libraries;
+        if (m_folder.isEmpty()) {
+            for (const QFileInfo &entry : QDir(librariesDir()).entryInfoList({ "*.txt" }, QDir::Files, QDir::Name | QDir::IgnoreCase)) {
+                libraries.append(QJsonObject { { "path", entry.absoluteFilePath() }, { "name", entry.completeBaseName() },
+                    { "count", int(library(entry.absoluteFilePath()).size()) } });
+            }
+        }
         m_appload.send(MSG_FILES, json({ { "files", files }, { "folders", folders }, { "folder", m_folder }, { "all", all },
-            { "allFolders", allFolders }, { "setlists", m_settings.value("setlists").toArray() } }));
+            { "allFolders", allFolders }, { "libraries", libraries }, { "setlists", m_settings.value("setlists").toArray() } }));
+    }
+
+    // A library's charts, read once
+    const std::vector<ireal::Song> &library(const QString &path)
+    {
+        const QDateTime modified = QFileInfo(path).lastModified();
+        auto found = m_libraries.find(path);
+        if (found == m_libraries.end() || found->second.first != modified) {
+            bool ok = false;
+            const QString text = path.startsWith(librariesDir() + "/") ? readFile(path, &ok) : QString();
+            found = m_libraries.insert_or_assign(path, std::make_pair(modified, ireal::parse(text.toStdString()))).first;
+        }
+        return found->second.second;
+    }
+
+    // Its charts whose title or composer have every word searched, by title
+    void sendLibrary(const QString &path, const QString &query, int page)
+    {
+        const std::vector<ireal::Song> &songs = library(path);
+        const QStringList words = query.toLower().split(' ', Qt::SkipEmptyParts);
+        std::vector<int> matches;
+        for (int i = 0; i < int(songs.size()); i++) {
+            const QString text = QString::fromStdString(songs[i].title + " " + songs[i].composer).toLower();
+            if (std::all_of(words.begin(), words.end(), [&](const QString &word) { return text.contains(word); })) {
+                matches.push_back(i);
+            }
+        }
+        std::stable_sort(matches.begin(), matches.end(), [&](int a, int b) {
+            return QString::fromStdString(songs[a].title).compare(QString::fromStdString(songs[b].title), Qt::CaseInsensitive) < 0;
+        });
+        constexpr int perPage = 10;
+        const int pages = std::max(1, int(matches.size() + perPage - 1) / perPage);
+        page = std::clamp(page, 0, pages - 1);
+        QJsonArray charts;
+        for (int k = page * perPage; k < std::min(int(matches.size()), (page + 1) * perPage); k++) {
+            const ireal::Song &song = songs[matches[k]];
+            charts.append(QJsonObject { { "index", matches[k] }, { "title", QString::fromStdString(song.title) },
+                { "composer", QString::fromStdString(song.composer) }, { "style", QString::fromStdString(song.style) } });
+        }
+        m_appload.send(MSG_LIBRARY, json({ { "path", path }, { "name", QFileInfo(path).completeBaseName() }, { "query", query },
+            { "page", page }, { "pages", pages }, { "total", int(matches.size()) }, { "charts", charts } }));
     }
 
     // A folder of the tablet: its folders and the files that can be imported
@@ -1185,6 +1281,7 @@ private:
     QJsonObject m_settings;
     QString m_path;
     QString m_folder; // the score list's, in the scores' folder ("" for it)
+    std::map<QString, std::pair<QDateTime, std::vector<ireal::Song>>> m_libraries; // iReal Pro libraries read, by path
     std::string m_selected;
     int m_page = 1;
     int m_width = 954;

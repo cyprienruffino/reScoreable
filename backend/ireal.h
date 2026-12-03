@@ -37,6 +37,15 @@ struct Song {
 // Every chart in a text holding iReal Pro links (an HTML file, a link)
 std::vector<Song> parse(const std::string &text, std::string *error = nullptr);
 
+// The iReal Pro links in a text, and a link's playlist name ("" for one
+// chart alone)
+std::vector<std::string> links(const std::string &text);
+std::string playlistName(const std::string &link);
+
+// Imports of this many charts or more are kept as a library of charts (the
+// Jazz 1460…), browsed and opened one by one, rather than a score each
+constexpr size_t LIBRARY_SIZE = 8;
+
 // A chart as a score: slashes under its chords, at concert pitch
 std::string meiOf(const Song &song);
 

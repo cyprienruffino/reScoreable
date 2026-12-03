@@ -127,6 +127,10 @@ struct ShareServer::State {
         }
         html += "</p><form method=\"post\" action=\"/upload\" enctype=\"multipart/form-data\">"
                 "<input type=\"file\" name=\"files\" multiple accept=\"" + accepted + "\"> <button>Upload</button></form>"
+                "<h2>Add an iReal Pro link</h2><p>Paste an irealb:// link (copy it from a forum or iReal Pro's sharing): one "
+                "chart becomes a score; a playlist, like the Jazz 1460, a library to open charts from, in the score list.</p>"
+                "<form method=\"post\" action=\"/ireal\" enctype=\"text/plain\"><textarea name=\"link\" rows=\"4\" "
+                "style=\"width:100%\"></textarea><br><button>Add</button></form>"
                 "</body></html>";
         return html.toUtf8();
     }
@@ -138,12 +142,45 @@ struct ShareServer::State {
         const QFileInfo info(filename);
         const QString extension = info.suffix().toLower();
         const QString base = info.completeBaseName();
-        // iReal Pro charts: a score each
+        // iReal Pro charts: a score each, or a library of them when many
         if (extension == "html" || extension == "htm" || extension == "txt") {
+            const std::string text = contents.toStdString();
             std::string error;
-            const std::vector<ireal::Song> songs = ireal::parse(contents.toStdString(), &error);
+            const std::vector<ireal::Song> songs = ireal::parse(text, &error);
             if (songs.empty()) {
                 return filename + ": " + QString::fromStdString(error);
+            }
+            if (songs.size() >= ireal::LIBRARY_SIZE) {
+                // Each playlist of many charts its own library; else all of them as one
+                const QString dir = QFileInfo(scoresDir).absolutePath() + "/ireal";
+                QDir().mkpath(dir);
+                std::vector<std::pair<QString, std::string>> libraries;
+                for (const std::string &link : ireal::links(text)) {
+                    const std::string name = ireal::playlistName(link);
+                    if (!name.empty() && ireal::parse(link).size() >= ireal::LIBRARY_SIZE) {
+                        libraries.push_back({ QString::fromStdString(name), link });
+                    }
+                }
+                if (libraries.empty()) {
+                    std::string all;
+                    for (const std::string &link : ireal::links(text)) {
+                        all += link + "\n";
+                    }
+                    libraries.push_back({ base, all });
+                }
+                QStringList added;
+                for (const auto &[name, links] : libraries) {
+                    QFile file(uniquePath(dir, name, "txt"));
+                    if (!file.open(QIODevice::WriteOnly) || file.write(QByteArray::fromStdString(links)) < 0) {
+                        return filename + ": couldn't save the library " + name;
+                    }
+                    if (savedPath && savedPath->isEmpty()) {
+                        *savedPath = file.fileName();
+                    }
+                    added << QStringLiteral("%1 (%2 charts)").arg(QFileInfo(file.fileName()).completeBaseName())
+                                 .arg(ireal::parse(links).size());
+                }
+                return filename + ": added the iReal Pro library " + added.join(", ");
             }
             QDir().mkpath(scoresDir);
             for (const ireal::Song &song : songs) {
@@ -251,6 +288,11 @@ struct ShareServer::State {
             const QByteArray disposition = "Content-Disposition: attachment; filename*=UTF-8''"
                 + QUrl::toPercentEncoding(QFileInfo(base).fileName() + "." + extension) + "\r\n";
             respond(socket, "200 OK", type, data, disposition);
+            return;
+        }
+        if (method == "POST" && path == "/ireal") {
+            // A pasted link: the body is "link=" and the text as typed
+            respond(socket, "200 OK", "text/html; charset=utf-8", page(save(QStringLiteral("iReal Pro.txt"), body)));
             return;
         }
         if (method == "POST" && path == "/upload") {

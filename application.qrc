@@ -12,6 +12,7 @@
         <file>ui/ChordPanel.qml</file>
         <file>ui/FretPad.qml</file>
         <file>ui/Setlists.qml</file>
+        <file>ui/IrealLibrary.qml</file>
         <file>ui/LyricsPanel.qml</file>
         <file>ui/TextPanel.qml</file>
         <file>ui/FileBrowser.qml</file>

@@ -96,7 +96,7 @@ Rectangle {
             width: parent.width
             wrapMode: Text.WordWrap
             text: browser.choosingFolder ? "Open the folder to export to, then Save here."
-                : "MEI, MuseScore (.mscz, .mscx), MusicXML (.musicxml, .xml, .mxl) and iReal Pro (.html) files. Opening one adds a copy to your scores; an iReal Pro playlist adds a score each."
+                : "MEI, MuseScore (.mscz, .mscx), MusicXML (.musicxml, .xml, .mxl) and iReal Pro (.html, or a page with irealb:// links) files. Opening one adds a copy to your scores; an iReal Pro playlist becomes a library of charts, at the top of the list."
             font.pixelSize: 24
             color: "#555555"
         }
